@@ -1,2 +1,0 @@
-class kendaraan:
-    kjiusbgbdgsjdgbfqbf

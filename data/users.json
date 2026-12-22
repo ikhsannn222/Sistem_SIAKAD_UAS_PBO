@@ -1,0 +1,20 @@
+[
+  {
+    "username": "admin1",
+    "password": "123",
+    "role": "admin",
+    "ref_id": null
+  },
+  {
+    "username": "dosen1",
+    "password": "123",
+    "role": "dosen",
+    "ref_id": "0412018801"
+  },
+  {
+    "username": "mhs1",
+    "password": "123",
+    "role": "mahasiswa",
+    "ref_id": "2501001"
+  }
+]
