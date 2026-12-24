@@ -327,5 +327,109 @@ class TestSIAKAD(unittest.TestCase):
         self.assertIn("berhasil dihapus", output)
 
 
+    def test_admin_lihat_krs_dan_laporan_aman_saat_file_belum_ada(self):
+        output = self._jalankan_skenario(
+            [
+                "1",          # Login
+                "admin1",
+                "123",
+                # Menu #6: Lihat Data KRS Mahasiswa
+                "6",
+                "1",          # Tampilkan Semua Data KRS
+                "2",          # Lihat Mahasiswa per Mata Kuliah
+                "PBO101",
+                "4",          # Cari Detail KRS Berdasarkan NIM
+                "2501001",
+                "5",          # Kembali ke Menu Admin
+                # Menu #7: Laporan Akademik
+                "7",
+                "1",          # Ringkasan Akademik Umum
+                "2",          # Rekap Mahasiswa
+                "3",          # Rekap Kelas
+                "4",          # Rekap KRS dan Nilai
+                "5",          # Kembali ke Menu Admin
+                "8",          # Logout
+                "2",          # Keluar
+            ]
+        )
+        self.assertIn("data/krs.json belum tersedia", output)
+        self.assertIn("data/nilai.json belum tersedia", output)
+        self.assertIn("RINGKASAN AKADEMIK UMUM", output)
+        self.assertIn("Total Mahasiswa", output)
+        self.assertIn("Belum tersedia", output)
+        self.assertIn("REKAP DATA MAHASISWA", output)
+        self.assertIn("Teknik Informatika", output)
+        self.assertIn("REKAP KELAS PERKULIAHAN", output)
+        self.assertIn("REKAP KRS DAN NILAI", output)
+
+    def test_admin_lihat_krs_dan_laporan_dengan_data_terisi(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan(
+            "kelas_kuliah.json",
+            [
+                {
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 30,
+                    "hari": "Senin",
+                    "jam": "08:00-10:30",
+                    "ruangan": "R.301",
+                }
+            ],
+        )
+        storage.simpan(
+            "krs.json",
+            [
+                {"nim": "2501001", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+            ],
+        )
+        storage.simpan(
+            "nilai.json",
+            [
+                {
+                    "nim": "2501001",
+                    "kode_kelas": "PBO101-A",
+                    "kehadiran": 100,
+                    "tugas": 90,
+                    "uts": 80,
+                    "uas": 90,
+                }
+            ],
+        )
+
+        output = self._jalankan_skenario(
+            [
+                "1",          # Login
+                "admin1",
+                "123",
+                # Menu #6: Lihat Data KRS Mahasiswa
+                "6",
+                "1",          # Semua Data KRS
+                "2",          # Per Mata Kuliah
+                "PBO101",
+                "3",          # Per Kelas
+                "PBO101-A",
+                "4",          # Detail per NIM
+                "2501001",
+                "5",          # Kembali
+                # Menu #7: Laporan Akademik
+                "7",
+                "1",          # Ringkasan Akademik Umum
+                "3",          # Rekap Kelas
+                "4",          # Rekap KRS dan Nilai
+                "5",          # Kembali
+                "8",          # Logout
+                "2",          # Keluar
+            ]
+        )
+        self.assertIn("Budi Santoso", output)
+        self.assertIn("PBO101-A", output)
+        self.assertIn("1/30", output)
+        self.assertIn("Total SKS : 3", output)
+        self.assertIn("88.00", output)
+        self.assertIn("A=1, B=0, C=0, D=0, E=0", output)
+
+
 if __name__ == "__main__":
     unittest.main()
