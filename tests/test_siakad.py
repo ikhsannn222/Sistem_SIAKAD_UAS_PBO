@@ -58,6 +58,16 @@ class TestSIAKAD(unittest.TestCase):
                 }
             ],
         )
+        storage.simpan(
+            "mata_kuliah.json",
+            [
+                {
+                    "kode": "PBO101",
+                    "nama": "Object Oriented Programming 1",
+                    "sks": 3,
+                }
+            ],
+        )
 
     def tearDown(self):
         self.temp_dir.cleanup()
@@ -217,6 +227,44 @@ class TestSIAKAD(unittest.TestCase):
         self.assertIn("Sistem Informasi", output)
         self.assertIn("berhasil dihapus", output)
         self.assertIn("Username tidak ditemukan", output)
+
+    def test_alur_lengkap_admin_crud_mata_kuliah(self):
+        output = self._jalankan_skenario(
+            [
+                # 1. Login sebagai Admin
+                "1",
+                "admin1",
+                "123",
+                # 2. Masuk Kelola Mata Kuliah -> Tambah Mata Kuliah
+                "3",          # Kelola Mata Kuliah
+                "2",          # Tambah Mata Kuliah
+                "IF202",      # Kode
+                "Basis Data", # Nama
+                "abc",        # SKS tidak valid (harus ditolak tanpa crash)
+                "3",          # SKS valid
+                # 3. Tampilkan daftar mata kuliah
+                "1",
+                # 4. Ubah mata kuliah IF202
+                "3",
+                "IF202",
+                "Sistem Basis Data",  # Nama baru
+                "4",                  # SKS baru
+                # 5. Hapus mata kuliah IF202
+                "4",
+                "IF202",
+                "y",          # Konfirmasi hapus
+                # 6. Kembali ke Menu Admin, logout, keluar
+                "5",
+                "8",
+                "2",
+            ]
+        )
+        self.assertIn("harus berupa angka bulat", output)
+        self.assertIn("berhasil ditambahkan", output)
+        self.assertIn("IF202", output)
+        self.assertIn("berhasil diperbarui", output)
+        self.assertIn("Sistem Basis Data", output)
+        self.assertIn("berhasil dihapus", output)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@ from models.pengguna import Admin, Dosen, Mahasiswa
 from services.auth_service import login
 from services.dosen_service import DosenService
 from services.mahasiswa_service import MahasiswaService
+from services.mata_kuliah_service import MataKuliahService
 from storage.penyimpanan_json import PenyimpananJSON
 from utils.cli_helper import (
     input_angka,
@@ -24,8 +25,10 @@ class SIAKAD:
         self.storage.pastikan_file_ada("users.json", default=[])
         self.storage.pastikan_file_ada("mahasiswa.json", default=[])
         self.storage.pastikan_file_ada("dosen.json", default=[])
+        self.storage.pastikan_file_ada("mata_kuliah.json", default=[])
         self.mahasiswa_service = MahasiswaService(self.storage)
         self.dosen_service = DosenService(self.storage)
+        self.mata_kuliah_service = MataKuliahService(self.storage)
         self.pengguna_aktif = None
         self.input_fn = input_fn
 
@@ -108,7 +111,7 @@ class SIAKAD:
         elif pilihan == 2:
             self._menu_crud_dosen()
         elif pilihan == 3:
-            print("\n[i] Fitur Kelola Mata Kuliah sedang dalam tahap pengerjaan (Tahap 2).")
+            self._menu_crud_mata_kuliah()
         elif pilihan == 4:
             print("\n[i] Fitur Kelola Kelas Perkuliahan sedang dalam tahap pengerjaan (Tahap 2).")
         elif pilihan == 5:
@@ -350,6 +353,109 @@ class SIAKAD:
             return
 
         ok, pesan = self.dosen_service.hapus(dosen.nidn)
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _menu_crud_mata_kuliah(self):
+        while True:
+            tampilkan_menu(
+                "KELOLA MATA KULIAH (ADMIN)",
+                [
+                    "Tampilkan Daftar Mata Kuliah",
+                    "Tambah Mata Kuliah",
+                    "Ubah Data Mata Kuliah",
+                    "Hapus Mata Kuliah",
+                    "Kembali ke Menu Admin",
+                ],
+            )
+            pilihan = input_pilihan_menu(5, input_fn=self.input_fn)
+            if pilihan == 1:
+                self._tampilkan_daftar_mata_kuliah()
+            elif pilihan == 2:
+                self._tambah_mata_kuliah()
+            elif pilihan == 3:
+                self._ubah_mata_kuliah()
+            elif pilihan == 4:
+                self._hapus_mata_kuliah()
+            elif pilihan == 5:
+                break
+
+    def _tampilkan_daftar_mata_kuliah(self):
+        tampilkan_header("DAFTAR MATA KULIAH")
+        daftar = self.mata_kuliah_service.semua()
+        baris = [
+            [idx, mk.kode, mk.nama, mk.sks]
+            for idx, mk in enumerate(daftar, start=1)
+        ]
+        tampilkan_tabel(["No", "Kode", "Nama Mata Kuliah", "SKS"], baris)
+
+    def _tambah_mata_kuliah(self):
+        tampilkan_header("TAMBAH DATA MATA KULIAH")
+        kode = input_teks_wajib("Kode Mata Kuliah : ", input_fn=self.input_fn)
+        nama = input_teks_wajib("Nama Mata Kuliah : ", input_fn=self.input_fn)
+        sks = input_angka(
+            f"SKS ({MataKuliahService.SKS_MIN}-{MataKuliahService.SKS_MAX})          : ",
+            min_val=MataKuliahService.SKS_MIN,
+            max_val=MataKuliahService.SKS_MAX,
+            input_fn=self.input_fn,
+        )
+
+        ok, pesan = self.mata_kuliah_service.tambah(kode=kode, nama=nama, sks=sks)
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _ubah_mata_kuliah(self):
+        tampilkan_header("UBAH DATA MATA KULIAH")
+        kode = input_teks_wajib("Masukkan kode mata kuliah yang ingin diubah: ", input_fn=self.input_fn)
+        mk = self.mata_kuliah_service.cari_by_kode(kode)
+        if mk is None:
+            print(f"\n[!] Mata kuliah dengan kode '{kode}' tidak ditemukan.")
+            return
+
+        print("\nData saat ini (kosongkan jika tidak ingin mengubah):")
+        print(f"  Kode : {mk.kode}")
+        print(f"  Nama : {mk.nama}")
+        print(f"  SKS  : {mk.sks}\n")
+
+        nama_baru = input_teks_opsional(
+            f"Nama baru [{mk.nama}]: ",
+            default=mk.nama,
+            input_fn=self.input_fn,
+        )
+        sks_baru = input_angka_opsional(
+            f"SKS baru [{mk.sks}]      : ",
+            default=mk.sks,
+            min_val=MataKuliahService.SKS_MIN,
+            max_val=MataKuliahService.SKS_MAX,
+            input_fn=self.input_fn,
+        )
+
+        ok, pesan = self.mata_kuliah_service.ubah(
+            kode=mk.kode,
+            nama=nama_baru,
+            sks=sks_baru,
+        )
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _hapus_mata_kuliah(self):
+        tampilkan_header("HAPUS DATA MATA KULIAH")
+        kode = input_teks_wajib("Masukkan kode mata kuliah yang ingin dihapus: ", input_fn=self.input_fn)
+        mk = self.mata_kuliah_service.cari_by_kode(kode)
+        if mk is None:
+            print(f"\n[!] Mata kuliah dengan kode '{kode}' tidak ditemukan.")
+            return
+
+        print("\nData mata kuliah yang akan dihapus:")
+        print(f"  Kode : {mk.kode}")
+        print(f"  Nama : {mk.nama}")
+        print(f"  SKS  : {mk.sks}")
+
+        if not konfirmasi("Yakin ingin menghapus mata kuliah ini?", input_fn=self.input_fn):
+            print("\n[i] Penghapusan dibatalkan.")
+            return
+
+        ok, pesan = self.mata_kuliah_service.hapus(mk.kode)
         prefix = "[+]" if ok else "[!]"
         print(f"\n{prefix} {pesan}")
 
