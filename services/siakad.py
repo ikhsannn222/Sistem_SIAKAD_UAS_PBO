@@ -1075,7 +1075,7 @@ class SIAKAD:
         elif pilihan == 5:
             self._ubah_nilai_mahasiswa()
         elif pilihan == 6:
-            print("\n[i] Fitur ini akan dikerjakan pada Tahap 3 (Role Dosen).")
+            self._tampilkan_rekap_nilai_kelas()
         elif pilihan == 7:
             self._logout_pengguna()
 
@@ -1466,6 +1466,101 @@ class SIAKAD:
         )
         prefix = "[+]" if ok else "[!]"
         print(f"\n{prefix} {pesan}")
+
+    def _tampilkan_rekap_nilai_kelas(self):
+        tampilkan_header("REKAP NILAI PERKULIAHAN")
+        daftar_kelas = self.dosen_portal_service.jadwal_mengajar(self.pengguna_aktif.nidn)
+        if not daftar_kelas:
+            print("[i] Belum ada kelas yang diampu oleh dosen ini.")
+            return
+
+        print("Kelas yang Anda Ampu:")
+        tampilkan_tabel(
+            ["No", "Kode Kelas", "Mata Kuliah", "Jadwal", "Peserta/Kapasitas"],
+            [
+                [
+                    idx,
+                    item["kode_kelas"],
+                    f"{item['kode_mk']} - {item['nama_mk']}" if item["nama_mk"] != "-" else item["kode_mk"],
+                    item["jadwal"],
+                    f"{item['jumlah_peserta']}/{item['kapasitas']}",
+                ]
+                for idx, item in enumerate(daftar_kelas, start=1)
+            ],
+        )
+        print()
+
+        kode_kelas = input_teks_opsional(
+            "Masukkan kode kelas (kosongkan untuk kembali): ",
+            default="",
+            input_fn=self.input_fn,
+        )
+        if not kode_kelas:
+            return
+
+        hasil, pesan = self.dosen_portal_service.rekap_nilai_kelas(
+            self.pengguna_aktif.nidn,
+            kode_kelas,
+        )
+        if hasil is None:
+            print(f"\n[!] {pesan}")
+            return
+
+        mk_label = (
+            f"{hasil['kode_mk']} - {hasil['nama_mk']}"
+            if hasil["nama_mk"] != "-"
+            else hasil["kode_mk"]
+        )
+        print(f"\nKelas         : {hasil['kode_kelas']} ({mk_label}, {hasil['sks']} SKS)")
+        print(f"Jadwal        : {hasil['jadwal']}")
+        print(f"Peserta       : {hasil['jumlah_peserta']}/{hasil['kapasitas']}")
+        print(
+            f"Sudah Dinilai : {hasil['jumlah_dinilai']} "
+            f"(Belum Dinilai: {hasil['jumlah_belum_dinilai']})"
+        )
+
+        if not hasil["items"]:
+            self._cetak_info_krs_kosong()
+
+        def _fmt_komponen(val):
+            return f"{val:g}" if val is not None else "-"
+
+        baris = [
+            [
+                idx,
+                item["nim"],
+                item["nama_mahasiswa"],
+                _fmt_komponen(item["kehadiran"]),
+                _fmt_komponen(item["tugas"]),
+                _fmt_komponen(item["uts"]),
+                _fmt_komponen(item["uas"]),
+                f"{item['nilai_akhir']:.2f}" if item["nilai_akhir"] is not None else "-",
+                item["nilai_huruf"],
+            ]
+            for idx, item in enumerate(hasil["items"], start=1)
+        ]
+        tampilkan_tabel(
+            ["No", "NIM", "Nama Mahasiswa", "K", "T", "UTS", "UAS", "NA", "Huruf"],
+            baris,
+        )
+
+        if hasil["jumlah_dinilai"] > 0:
+            dist = hasil["distribusi"]
+            rata = f"{hasil['rata_rata']:.2f}" if hasil["rata_rata"] is not None else "-"
+            tinggi = f"{hasil['nilai_tertinggi']:.2f}" if hasil["nilai_tertinggi"] is not None else "-"
+            rendah = f"{hasil['nilai_terendah']:.2f}" if hasil["nilai_terendah"] is not None else "-"
+            print(f"Rata-rata Nilai Akhir : {rata}")
+            print(f"Tertinggi / Terendah  : {tinggi} / {rendah}")
+            print(
+                "Distribusi Nilai Huruf: "
+                f"A={dist['A']}, B={dist['B']}, C={dist['C']}, D={dist['D']}, E={dist['E']}"
+            )
+        elif hasil["items"]:
+            status_nilai = self.laporan_service.status_data_nilai()
+            if not status_nilai["file_ada"]:
+                print("[i] File data/nilai.json belum tersedia (belum ada input nilai dari Dosen).")
+            else:
+                print("[i] Belum ada nilai yang dimasukkan pada kelas ini.")
 
     # ------------------------------------------------------------------
     # MENU MAHASISWA (Tahap 4)

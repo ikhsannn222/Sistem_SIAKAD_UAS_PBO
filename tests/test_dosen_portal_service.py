@@ -201,6 +201,81 @@ class TestDosenPortalService(unittest.TestCase):
         self.assertEqual(hasil["jumlah_peserta"], 0)
         self.assertEqual(hasil["mahasiswa"], [])
 
+    def test_rekap_nilai_kelas_menampilkan_peserta_statistik_dan_belum_dinilai(self):
+        self.mahasiswa_service.tambah("2501001", "Budi Santoso", "Teknik Informatika", 2025)
+        self.mahasiswa_service.tambah("2501002", "Citra Lestari", "Sistem Informasi", 2025)
+        self.mahasiswa_service.tambah("2501003", "Deni Pratama", "Teknik Informatika", 2025)
+        self.kelas_service.tambah("PBO101-A", "PBO101", "0412018801", 30)
+        self.kelas_service.atur_jadwal("PBO101-A", "Senin", "08:00-10:30", "R.301")
+        self.storage.simpan(
+            "krs.json",
+            [
+                {"nim": "2501001", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+                {"nim": "2501002", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+                {"nim": "2501003", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+            ],
+        )
+        self.storage.simpan(
+            "nilai.json",
+            [
+                {
+                    "nim": "2501001",
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "kehadiran": 100,
+                    "tugas": 90,
+                    "uts": 80,
+                    "uas": 90,
+                },
+                {
+                    "nim": "2501002",
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "kehadiran": 70,
+                    "tugas": 70,
+                    "uts": 70,
+                    "uas": 70,
+                },
+            ],
+        )
+
+        hasil, pesan = self.portal.rekap_nilai_kelas("0412018801", "pbo101-a")
+        self.assertIsNone(pesan)
+        self.assertEqual(hasil["jumlah_peserta"], 3)
+        self.assertEqual(hasil["jumlah_dinilai"], 2)
+        self.assertEqual(hasil["jumlah_belum_dinilai"], 1)
+        # 2501001 -> 88.0 (A), 2501002 -> 70.0 (B), 2501003 -> belum dinilai
+        self.assertEqual(hasil["rata_rata"], 79.0)
+        self.assertEqual(hasil["nilai_tertinggi"], 88.0)
+        self.assertEqual(hasil["nilai_terendah"], 70.0)
+        self.assertEqual(hasil["distribusi"], {"A": 1, "B": 1, "C": 0, "D": 0, "E": 0})
+        self.assertEqual([i["nim"] for i in hasil["items"]], ["2501001", "2501002", "2501003"])
+        self.assertTrue(hasil["items"][0]["sudah_dinilai"])
+        self.assertFalse(hasil["items"][2]["sudah_dinilai"])
+        self.assertIsNone(hasil["items"][2]["nilai_akhir"])
+        self.assertEqual(hasil["items"][2]["nilai_huruf"], "-")
+
+    def test_rekap_nilai_kelas_menolak_akses_kelas_dosen_lain_dan_tidak_ditemukan(self):
+        self.kelas_service.tambah("IF202-A", "IF202", "0412018802", 25)
+
+        hasil_lain, pesan_lain = self.portal.rekap_nilai_kelas("0412018801", "IF202-A")
+        self.assertIsNone(hasil_lain)
+        self.assertIn("bukan kelas yang anda ampu", pesan_lain.lower())
+
+        hasil_hilang, pesan_hilang = self.portal.rekap_nilai_kelas("0412018801", "ZZ999-A")
+        self.assertIsNone(hasil_hilang)
+        self.assertIn("tidak ditemukan", pesan_hilang.lower())
+
+    def test_rekap_nilai_kelas_aman_saat_nilai_dan_krs_belum_ada(self):
+        self.kelas_service.tambah("PBO101-A", "PBO101", "0412018801", 30)
+
+        hasil, pesan = self.portal.rekap_nilai_kelas("0412018801", "PBO101-A")
+        self.assertIsNone(pesan)
+        self.assertEqual(hasil["jumlah_peserta"], 0)
+        self.assertEqual(hasil["jumlah_dinilai"], 0)
+        self.assertIsNone(hasil["rata_rata"])
+        self.assertEqual(hasil["items"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

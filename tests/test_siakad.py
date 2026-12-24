@@ -901,6 +901,120 @@ class TestSIAKAD(unittest.TestCase):
         self.assertIn("NA: 79.00 (Huruf: B)", output)
         self.assertIn("A=0, B=1, C=0, D=0, E=0", output)
 
+    def test_dosen_rekap_nilai_kelas_diampu_dan_tolak_kelas_lain(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan(
+            "mahasiswa.json",
+            [
+                {
+                    "nim": "2501001",
+                    "nama": "Budi Santoso",
+                    "prodi": "Teknik Informatika",
+                    "angkatan": 2025,
+                },
+                {
+                    "nim": "2501002",
+                    "nama": "Citra Lestari",
+                    "prodi": "Sistem Informasi",
+                    "angkatan": 2025,
+                },
+            ],
+        )
+        storage.simpan(
+            "dosen.json",
+            [
+                {
+                    "nidn": "0412018801",
+                    "nama": "Pak Erryck",
+                    "prodi": "Teknik Informatika",
+                },
+                {
+                    "nidn": "0412018802",
+                    "nama": "Bu Sari",
+                    "prodi": "Sistem Informasi",
+                },
+            ],
+        )
+        storage.simpan(
+            "mata_kuliah.json",
+            [
+                {"kode": "PBO101", "nama": "Object Oriented Programming 1", "sks": 3},
+                {"kode": "IF202", "nama": "Basis Data", "sks": 3},
+            ],
+        )
+        storage.simpan(
+            "kelas_kuliah.json",
+            [
+                {
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 30,
+                    "hari": "Senin",
+                    "jam": "08:00-10:30",
+                    "ruangan": "R.301",
+                },
+                {
+                    "kode_kelas": "IF202-A",
+                    "kode_mk": "IF202",
+                    "nidn_dosen": "0412018802",
+                    "kapasitas": 25,
+                    "hari": "Selasa",
+                    "jam": "09:00-11:30",
+                    "ruangan": "Lab.02",
+                },
+            ],
+        )
+        storage.simpan(
+            "krs.json",
+            [
+                {"nim": "2501001", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+                {"nim": "2501002", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+            ],
+        )
+        storage.simpan(
+            "nilai.json",
+            [
+                {
+                    "nim": "2501001",
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "kehadiran": 100,
+                    "tugas": 90,
+                    "uts": 80,
+                    "uas": 90,
+                }
+            ],
+        )
+
+        output = self._jalankan_skenario(
+            [
+                "1",          # Login
+                "dosen1",
+                "123",
+                # Coba akses rekap kelas dosen lain
+                "6",          # Rekap Nilai Perkuliahan
+                "IF202-A",
+                # Lihat rekap kelas sendiri
+                "6",
+                "PBO101-A",
+                # Kosongkan untuk kembali
+                "6",
+                "",
+                "7",          # Logout
+                "2",          # Keluar
+            ]
+        )
+        self.assertIn("REKAP NILAI PERKULIAHAN", output)
+        self.assertIn("bukan kelas yang Anda ampu", output)
+        self.assertIn("Budi Santoso", output)
+        self.assertIn("Citra Lestari", output)
+        self.assertIn("Sudah Dinilai : 1 (Belum Dinilai: 1)", output)
+        self.assertIn("88.00", output)
+        self.assertIn("Rata-rata Nilai Akhir : 88.00", output)
+        self.assertIn("Tertinggi / Terendah  : 88.00 / 88.00", output)
+        self.assertIn("A=1, B=0, C=0, D=0, E=0", output)
+
 
 if __name__ == "__main__":
     unittest.main()
