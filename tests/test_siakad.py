@@ -675,6 +675,113 @@ class TestSIAKAD(unittest.TestCase):
         self.assertIn("data/krs.json belum tersedia", output_krs_kosong)
         self.assertIn("Total mahasiswa : 0", output_krs_kosong)
 
+    def test_dosen_input_nilai_mahasiswa_dan_tolak_duplikat_atau_kelas_lain(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan(
+            "mahasiswa.json",
+            [
+                {
+                    "nim": "2501001",
+                    "nama": "Budi Santoso",
+                    "prodi": "Teknik Informatika",
+                    "angkatan": 2025,
+                },
+            ],
+        )
+        storage.simpan(
+            "dosen.json",
+            [
+                {
+                    "nidn": "0412018801",
+                    "nama": "Pak Erryck",
+                    "prodi": "Teknik Informatika",
+                },
+                {
+                    "nidn": "0412018802",
+                    "nama": "Bu Sari",
+                    "prodi": "Sistem Informasi",
+                },
+            ],
+        )
+        storage.simpan(
+            "mata_kuliah.json",
+            [
+                {"kode": "PBO101", "nama": "Object Oriented Programming 1", "sks": 3},
+                {"kode": "IF202", "nama": "Basis Data", "sks": 3},
+            ],
+        )
+        storage.simpan(
+            "kelas_kuliah.json",
+            [
+                {
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 30,
+                    "hari": "Senin",
+                    "jam": "08:00-10:30",
+                    "ruangan": "R.301",
+                },
+                {
+                    "kode_kelas": "IF202-A",
+                    "kode_mk": "IF202",
+                    "nidn_dosen": "0412018802",
+                    "kapasitas": 25,
+                    "hari": "Selasa",
+                    "jam": "09:00-11:30",
+                    "ruangan": "Lab.02",
+                },
+            ],
+        )
+        storage.simpan(
+            "krs.json",
+            [
+                {"nim": "2501001", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+            ],
+        )
+
+        output = self._jalankan_skenario(
+            [
+                "1",          # Login
+                "dosen1",
+                "123",
+                # Coba akses kelas dosen lain
+                "4",          # Input Nilai Mahasiswa
+                "IF202-A",
+                # Input nilai valid untuk Budi di PBO101-A (dengan input invalid dulu)
+                "4",          # Input Nilai Mahasiswa
+                "PBO101-A",
+                "2501001",
+                "abc",        # Invalid kehadiran
+                "100",        # Kehadiran (10)
+                "90",         # Tugas (18)
+                "150",        # Di luar rentang UTS
+                "80",         # UTS (24)
+                "90",         # UAS (36) -> NA = 88.00 (A)
+                # Coba input ulang untuk NIM yang sama -> harus ditolak sebagai duplikat
+                "4",
+                "PBO101-A",
+                "2501001",
+                "7",          # Logout
+                # Login sebagai Admin dan cek rekap nilai muncul di Laporan Akademik
+                "1",
+                "admin1",
+                "123",
+                "7",          # Laporan Akademik
+                "4",          # Rekap KRS dan Nilai
+                "5",
+                "8",
+                "2",          # Keluar
+            ]
+        )
+        self.assertIn("bukan kelas yang Anda ampu", output)
+        self.assertIn("harus berupa angka", output)
+        self.assertIn("Nilai maksimal adalah 100", output)
+        self.assertIn("berhasil disimpan", output)
+        self.assertIn("NA: 88.00 (Huruf: A)", output)
+        self.assertIn("sudah ada", output)
+        self.assertIn("A=1, B=0, C=0, D=0, E=0", output)
+
 
 if __name__ == "__main__":
     unittest.main()

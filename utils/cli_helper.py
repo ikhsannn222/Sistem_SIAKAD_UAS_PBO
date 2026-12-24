@@ -1,3 +1,6 @@
+import math
+
+
 def tampilkan_header(judul, lebar=55):
     print("\n" + "=" * lebar)
     print(judul.center(lebar))
@@ -64,6 +67,27 @@ def input_angka_opsional(prompt, default, min_val=None, max_val=None, input_fn=i
 
 def input_pilihan_menu(jumlah_menu, prompt="Pilih menu: ", input_fn=input):
     return input_angka(prompt, min_val=1, max_val=jumlah_menu, input_fn=input_fn)
+
+
+def input_desimal(prompt, min_val=None, max_val=None, input_fn=input):
+    while True:
+        mentah = str(input_fn(prompt)).strip().replace(",", ".")
+        try:
+            angka = float(mentah)
+        except ValueError:
+            print("[!] Input harus berupa angka. Silakan coba lagi.")
+            continue
+
+        if not math.isfinite(angka):
+            print("[!] Input harus berupa angka yang valid. Silakan coba lagi.")
+            continue
+        if min_val is not None and angka < min_val:
+            print(f"[!] Nilai minimal adalah {min_val:g}. Silakan coba lagi.")
+            continue
+        if max_val is not None and angka > max_val:
+            print(f"[!] Nilai maksimal adalah {max_val:g}. Silakan coba lagi.")
+            continue
+        return angka
 
 
 def konfirmasi(prompt, input_fn=input):

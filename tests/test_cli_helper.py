@@ -5,6 +5,7 @@ from contextlib import redirect_stdout
 from utils.cli_helper import (
     input_angka,
     input_angka_opsional,
+    input_desimal,
     input_pilihan_menu,
     input_teks_opsional,
     input_teks_wajib,
@@ -54,6 +55,13 @@ class TestCLIHelper(unittest.TestCase):
         with redirect_stdout(buf):
             hasil = input_pilihan_menu(5, input_fn=lambda _: next(inputs))
         self.assertEqual(hasil, 2)
+
+    def test_input_desimal_menolak_invalid_dan_menerima_koma_atau_titik(self):
+        inputs = iter(["abc", "nan", "-5", "105", "87,5"])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            hasil = input_desimal("Nilai: ", min_val=0, max_val=100, input_fn=lambda _: next(inputs))
+        self.assertEqual(hasil, 87.5)
 
     def test_konfirmasi_hanya_menerima_y_atau_n(self):
         inputs = iter(["maybe", "Y"])

@@ -6,10 +6,12 @@ from services.kelas_kuliah_service import KelasKuliahService
 from services.laporan_service import LaporanService
 from services.mahasiswa_service import MahasiswaService
 from services.mata_kuliah_service import MataKuliahService
+from services.nilai_service import NilaiService
 from storage.penyimpanan_json import PenyimpananJSON
 from utils.cli_helper import (
     input_angka,
     input_angka_opsional,
+    input_desimal,
     input_pilihan_menu,
     input_teks_opsional,
     input_teks_wajib,
@@ -50,6 +52,11 @@ class SIAKAD:
             self.storage,
             dosen_service=self.dosen_service,
             mata_kuliah_service=self.mata_kuliah_service,
+            kelas_kuliah_service=self.kelas_kuliah_service,
+            laporan_service=self.laporan_service,
+        )
+        self.nilai_service = NilaiService(
+            self.storage,
             kelas_kuliah_service=self.kelas_kuliah_service,
             laporan_service=self.laporan_service,
         )
@@ -1062,7 +1069,9 @@ class SIAKAD:
             self._tampilkan_jadwal_mengajar()
         elif pilihan == 3:
             self._tampilkan_daftar_mahasiswa_kelas()
-        elif pilihan in (4, 5, 6):
+        elif pilihan == 4:
+            self._input_nilai_mahasiswa()
+        elif pilihan in (5, 6):
             print("\n[i] Fitur ini akan dikerjakan pada Tahap 3 (Role Dosen).")
         elif pilihan == 7:
             self._logout_pengguna()
@@ -1194,6 +1203,129 @@ class SIAKAD:
             baris,
         )
         print(f"Total mahasiswa : {hasil['jumlah_peserta']}")
+
+    def _input_nilai_mahasiswa(self):
+        tampilkan_header("INPUT NILAI MAHASISWA")
+        daftar_kelas = self.dosen_portal_service.jadwal_mengajar(self.pengguna_aktif.nidn)
+        if not daftar_kelas:
+            print("[i] Belum ada kelas yang diampu oleh dosen ini.")
+            return
+
+        print("Kelas yang Anda Ampu:")
+        tampilkan_tabel(
+            ["No", "Kode Kelas", "Mata Kuliah", "Jadwal", "Peserta/Kapasitas"],
+            [
+                [
+                    idx,
+                    item["kode_kelas"],
+                    f"{item['kode_mk']} - {item['nama_mk']}" if item["nama_mk"] != "-" else item["kode_mk"],
+                    item["jadwal"],
+                    f"{item['jumlah_peserta']}/{item['kapasitas']}",
+                ]
+                for idx, item in enumerate(daftar_kelas, start=1)
+            ],
+        )
+        print()
+
+        kode_kelas = input_teks_opsional(
+            "Masukkan kode kelas (kosongkan untuk kembali): ",
+            default="",
+            input_fn=self.input_fn,
+        )
+        if not kode_kelas:
+            return
+
+        hasil, pesan = self.dosen_portal_service.daftar_mahasiswa_kelas(
+            self.pengguna_aktif.nidn,
+            kode_kelas,
+        )
+        if hasil is None:
+            print(f"\n[!] {pesan}")
+            return
+
+        mk_label = (
+            f"{hasil['kode_mk']} - {hasil['nama_mk']}"
+            if hasil["nama_mk"] != "-"
+            else hasil["kode_mk"]
+        )
+        print(f"\nKelas : {hasil['kode_kelas']} ({mk_label})")
+
+        if not hasil["mahasiswa"]:
+            self._cetak_info_krs_kosong()
+            print("[i] Belum ada mahasiswa yang terdaftar pada kelas ini.")
+            return
+
+        baris = []
+        peta_nim_peserta = {}
+        for idx, mhs in enumerate(hasil["mahasiswa"], start=1):
+            nilai_ada = self.nilai_service.cari(mhs["nim"], hasil["kode_kelas"])
+            if nilai_ada is not None:
+                status_nilai = f"Sudah dinilai ({nilai_ada.nilai_akhir:.2f} / {nilai_ada.nilai_huruf})"
+            else:
+                status_nilai = "Belum dinilai"
+            peta_nim_peserta[str(mhs["nim"]).strip().lower()] = mhs
+            baris.append([idx, mhs["nim"], mhs["nama_mahasiswa"], status_nilai])
+
+        tampilkan_tabel(["No", "NIM", "Nama Mahasiswa", "Status Nilai"], baris)
+        print()
+
+        nim = input_teks_opsional(
+            "Masukkan NIM mahasiswa (kosongkan untuk kembali): ",
+            default="",
+            input_fn=self.input_fn,
+        )
+        if not nim:
+            return
+
+        mhs_dipilih = peta_nim_peserta.get(nim.strip().lower())
+        if mhs_dipilih is None:
+            print(f"\n[!] Mahasiswa dengan NIM '{nim}' tidak terdaftar pada kelas '{hasil['kode_kelas']}'.")
+            return
+
+        if self.nilai_service.cari(mhs_dipilih["nim"], hasil["kode_kelas"]) is not None:
+            print(
+                f"\n[!] Nilai untuk mahasiswa NIM '{mhs_dipilih['nim']}' pada kelas '{hasil['kode_kelas']}' "
+                "sudah ada. Gunakan menu Ubah Nilai Mahasiswa untuk memperbarui."
+            )
+            return
+
+        print(f"\nInput nilai untuk {mhs_dipilih['nama_mahasiswa']} (NIM {mhs_dipilih['nim']}):")
+        kehadiran = input_desimal(
+            "  Kehadiran (10%, 0-100) : ",
+            min_val=NilaiService.NILAI_MIN,
+            max_val=NilaiService.NILAI_MAX,
+            input_fn=self.input_fn,
+        )
+        tugas = input_desimal(
+            "  Tugas     (20%, 0-100) : ",
+            min_val=NilaiService.NILAI_MIN,
+            max_val=NilaiService.NILAI_MAX,
+            input_fn=self.input_fn,
+        )
+        uts = input_desimal(
+            "  UTS       (30%, 0-100) : ",
+            min_val=NilaiService.NILAI_MIN,
+            max_val=NilaiService.NILAI_MAX,
+            input_fn=self.input_fn,
+        )
+        uas = input_desimal(
+            "  UAS       (40%, 0-100) : ",
+            min_val=NilaiService.NILAI_MIN,
+            max_val=NilaiService.NILAI_MAX,
+            input_fn=self.input_fn,
+        )
+
+        ok, pesan = self.nilai_service.input_nilai(
+            nidn_dosen=self.pengguna_aktif.nidn,
+            kode_kelas=hasil["kode_kelas"],
+            nim=mhs_dipilih["nim"],
+            kehadiran=kehadiran,
+            tugas=tugas,
+            uts=uts,
+            uas=uas,
+        )
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
 
     # ------------------------------------------------------------------
     # MENU MAHASISWA (Tahap 4)
