@@ -2,19 +2,29 @@
   {
     "username": "admin1",
     "password": "123",
+    "nama": "Admin Akademik",
     "role": "admin",
     "ref_id": null
   },
   {
     "username": "dosen1",
     "password": "123",
+    "nama": "Erryck Norrys, S.Kom.",
     "role": "dosen",
     "ref_id": "0412018801"
   },
   {
     "username": "mhs1",
     "password": "123",
+    "nama": "Budi Santoso",
     "role": "mahasiswa",
     "ref_id": "2501001"
+  },
+  {
+    "username": "mim",
+    "password": "123",
+    "nama": "Muhamad Ikhsan Maulana",
+    "role": "mahasiswa",
+    "ref_id": "255520113"
   }
 ]
