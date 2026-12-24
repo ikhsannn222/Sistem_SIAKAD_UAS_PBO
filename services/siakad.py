@@ -1060,7 +1060,9 @@ class SIAKAD:
             self._tampilkan_profil_dosen()
         elif pilihan == 2:
             self._tampilkan_jadwal_mengajar()
-        elif pilihan in (3, 4, 5, 6):
+        elif pilihan == 3:
+            self._tampilkan_daftar_mahasiswa_kelas()
+        elif pilihan in (4, 5, 6):
             print("\n[i] Fitur ini akan dikerjakan pada Tahap 3 (Role Dosen).")
         elif pilihan == 7:
             self._logout_pengguna()
@@ -1123,6 +1125,75 @@ class SIAKAD:
             print(f"Total kelas diampu : {len(jadwal)} | Total SKS : {total_sks}")
             if belum_terjadwal > 0:
                 print(f"[i] Terdapat {belum_terjadwal} kelas yang jadwalnya belum diatur oleh Admin.")
+
+    def _tampilkan_daftar_mahasiswa_kelas(self):
+        tampilkan_header("DAFTAR MAHASISWA PER KELAS")
+        daftar_kelas = self.dosen_portal_service.jadwal_mengajar(self.pengguna_aktif.nidn)
+        if not daftar_kelas:
+            print("[i] Belum ada kelas yang diampu oleh dosen ini.")
+            return
+
+        print("Kelas yang Anda Ampu:")
+        tampilkan_tabel(
+            ["No", "Kode Kelas", "Mata Kuliah", "Jadwal", "Peserta/Kapasitas"],
+            [
+                [
+                    idx,
+                    item["kode_kelas"],
+                    f"{item['kode_mk']} - {item['nama_mk']}" if item["nama_mk"] != "-" else item["kode_mk"],
+                    item["jadwal"],
+                    f"{item['jumlah_peserta']}/{item['kapasitas']}",
+                ]
+                for idx, item in enumerate(daftar_kelas, start=1)
+            ],
+        )
+        print()
+
+        kode_kelas = input_teks_opsional(
+            "Masukkan kode kelas (kosongkan untuk kembali): ",
+            default="",
+            input_fn=self.input_fn,
+        )
+        if not kode_kelas:
+            return
+
+        hasil, pesan = self.dosen_portal_service.daftar_mahasiswa_kelas(
+            self.pengguna_aktif.nidn,
+            kode_kelas,
+        )
+        if hasil is None:
+            print(f"\n[!] {pesan}")
+            return
+
+        mk_label = (
+            f"{hasil['kode_mk']} - {hasil['nama_mk']}"
+            if hasil["nama_mk"] != "-"
+            else hasil["kode_mk"]
+        )
+        print(f"\nKelas   : {hasil['kode_kelas']} ({mk_label}, {hasil['sks']} SKS)")
+        print(f"Jadwal  : {hasil['jadwal']}")
+        print(f"Peserta : {hasil['jumlah_peserta']}/{hasil['kapasitas']}")
+
+        if not hasil["mahasiswa"]:
+            self._cetak_info_krs_kosong()
+
+        baris = [
+            [
+                idx,
+                mhs["nim"],
+                mhs["nama_mahasiswa"],
+                mhs["prodi"],
+                mhs["angkatan"],
+                mhs["semester"],
+                mhs["status"],
+            ]
+            for idx, mhs in enumerate(hasil["mahasiswa"], start=1)
+        ]
+        tampilkan_tabel(
+            ["No", "NIM", "Nama Mahasiswa", "Prodi", "Angkatan", "Semester", "Status"],
+            baris,
+        )
+        print(f"Total mahasiswa : {hasil['jumlah_peserta']}")
 
     # ------------------------------------------------------------------
     # MENU MAHASISWA (Tahap 4)

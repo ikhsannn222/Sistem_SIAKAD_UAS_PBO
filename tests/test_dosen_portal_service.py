@@ -150,6 +150,57 @@ class TestDosenPortalService(unittest.TestCase):
         self.assertEqual(len(jadwal), 1)
         self.assertEqual(jadwal[0]["jumlah_peserta"], 0)
 
+    def test_daftar_mahasiswa_kelas_mengembalikan_peserta_terurut_dan_lengkap(self):
+        self.mahasiswa_service.tambah("2501002", "Citra Lestari", "Sistem Informasi", 2025)
+        self.mahasiswa_service.tambah("2501001", "Budi Santoso", "Teknik Informatika", 2024)
+        self.kelas_service.tambah("PBO101-A", "PBO101", "0412018801", 30)
+        self.kelas_service.atur_jadwal("PBO101-A", "Senin", "08:00-10:30", "R.301")
+        self.kelas_service.tambah("IF202-A", "IF202", "0412018802", 25)
+        self.storage.simpan(
+            "krs.json",
+            [
+                {"nim": "2501002", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+                {"nim": "2501001", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+                {"nim": "2501001", "kode_kelas": "IF202-A", "semester": "2026/2027 Ganjil"},
+            ],
+        )
+
+        hasil, pesan = self.portal.daftar_mahasiswa_kelas("0412018801", "pbo101-a")
+        self.assertIsNone(pesan)
+        self.assertIsNotNone(hasil)
+        self.assertEqual(hasil["kode_kelas"], "PBO101-A")
+        self.assertEqual(hasil["nama_mk"], "Object Oriented Programming 1")
+        self.assertEqual(hasil["sks"], 3)
+        self.assertEqual(hasil["kapasitas"], 30)
+        self.assertEqual(hasil["jumlah_peserta"], 2)
+        self.assertEqual([m["nim"] for m in hasil["mahasiswa"]], ["2501001", "2501002"])
+        self.assertEqual(hasil["mahasiswa"][0]["nama_mahasiswa"], "Budi Santoso")
+        self.assertEqual(hasil["mahasiswa"][0]["prodi"], "Teknik Informatika")
+        self.assertEqual(hasil["mahasiswa"][0]["angkatan"], 2024)
+        self.assertEqual(hasil["mahasiswa"][1]["nama_mahasiswa"], "Citra Lestari")
+        self.assertEqual(hasil["mahasiswa"][1]["prodi"], "Sistem Informasi")
+        self.assertEqual(hasil["mahasiswa"][1]["angkatan"], 2025)
+
+    def test_daftar_mahasiswa_kelas_menolak_akses_kelas_dosen_lain(self):
+        self.kelas_service.tambah("IF202-A", "IF202", "0412018802", 25)
+
+        hasil, pesan = self.portal.daftar_mahasiswa_kelas("0412018801", "IF202-A")
+        self.assertIsNone(hasil)
+        self.assertIn("bukan kelas yang anda ampu", pesan.lower())
+
+    def test_daftar_mahasiswa_kelas_tidak_ditemukan(self):
+        hasil, pesan = self.portal.daftar_mahasiswa_kelas("0412018801", "ZZ999-A")
+        self.assertIsNone(hasil)
+        self.assertIn("tidak ditemukan", pesan.lower())
+
+    def test_daftar_mahasiswa_kelas_kosong_dan_aman_saat_krs_belum_ada(self):
+        self.kelas_service.tambah("PBO101-A", "PBO101", "0412018801", 30)
+
+        hasil, pesan = self.portal.daftar_mahasiswa_kelas("0412018801", "PBO101-A")
+        self.assertIsNone(pesan)
+        self.assertEqual(hasil["jumlah_peserta"], 0)
+        self.assertEqual(hasil["mahasiswa"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

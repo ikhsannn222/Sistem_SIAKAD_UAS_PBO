@@ -118,3 +118,71 @@ class DosenPortalService:
             "jumlah_kelas_terjadwal": jumlah_terjadwal,
             "total_sks": total_sks,
         }
+
+    def daftar_mahasiswa_kelas(self, nidn, kode_kelas):
+        """Mengembalikan daftar mahasiswa terdaftar pada kelas yang diampu dosen."""
+        if self.kelas_kuliah_service is None:
+            return None, "Layanan kelas perkuliahan belum tersedia."
+
+        kelas = self.kelas_kuliah_service.cari_by_kode(kode_kelas)
+        if kelas is None:
+            return None, f"Kelas dengan kode '{kode_kelas}' tidak ditemukan."
+
+        if str(kelas.nidn_dosen).strip().lower() != str(nidn).strip().lower():
+            return (
+                None,
+                f"Akses ditolak: kelas '{kelas.kode_kelas}' bukan kelas yang Anda ampu.",
+            )
+
+        peta_mk = self._peta_mk()
+        mk = peta_mk.get(str(kelas.kode_mk).strip().lower())
+        nama_mk = mk.nama if mk is not None else "-"
+        sks = int(mk.sks) if mk is not None and mk.sks is not None else 0
+
+        if self.laporan_service is not None:
+            mentah_peserta = self.laporan_service.mahasiswa_pengambil_kelas(kelas.kode_kelas)
+            peta_mhs = self.laporan_service._peta_mahasiswa()
+        else:
+            mentah_peserta = []
+            peta_mhs = {}
+
+        mahasiswa = []
+        for item in mentah_peserta:
+            nim = str(item.get("nim", "")).strip()
+            data_mhs = peta_mhs.get(nim.lower()) if nim and nim != "-" else None
+            prodi = (
+                str(data_mhs.prodi).strip() or "-"
+                if data_mhs is not None
+                else "-"
+            )
+            angkatan = (
+                data_mhs.angkatan
+                if data_mhs is not None and data_mhs.angkatan is not None
+                else "-"
+            )
+            mahasiswa.append(
+                {
+                    "nim": item["nim"],
+                    "nama_mahasiswa": item["nama_mahasiswa"],
+                    "prodi": prodi,
+                    "angkatan": angkatan,
+                    "semester": item["semester"],
+                    "status": item["status"],
+                }
+            )
+
+        mahasiswa.sort(key=lambda x: str(x["nim"]).strip().lower())
+
+        return (
+            {
+                "kode_kelas": kelas.kode_kelas,
+                "kode_mk": kelas.kode_mk,
+                "nama_mk": nama_mk,
+                "sks": sks,
+                "jadwal": kelas.format_jadwal(),
+                "kapasitas": kelas.kapasitas,
+                "jumlah_peserta": len(mahasiswa),
+                "mahasiswa": mahasiswa,
+            },
+            None,
+        )
