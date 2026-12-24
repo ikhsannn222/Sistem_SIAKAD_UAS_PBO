@@ -1,5 +1,6 @@
 from models.pengguna import Admin, Dosen, Mahasiswa
 from services.auth_service import login
+from services.dosen_portal_service import DosenPortalService
 from services.dosen_service import DosenService
 from services.kelas_kuliah_service import KelasKuliahService
 from services.laporan_service import LaporanService
@@ -44,6 +45,13 @@ class SIAKAD:
             dosen_service=self.dosen_service,
             mata_kuliah_service=self.mata_kuliah_service,
             kelas_kuliah_service=self.kelas_kuliah_service,
+        )
+        self.dosen_portal_service = DosenPortalService(
+            self.storage,
+            dosen_service=self.dosen_service,
+            mata_kuliah_service=self.mata_kuliah_service,
+            kelas_kuliah_service=self.kelas_kuliah_service,
+            laporan_service=self.laporan_service,
         )
         self.input_fn = input_fn
 
@@ -1049,12 +1057,72 @@ class SIAKAD:
     # ------------------------------------------------------------------
     def _tangani_menu_dosen(self, pilihan):
         if pilihan == 1:
-            print()
-            self.pengguna_aktif.tampilkan_profil()
-        elif pilihan in (2, 3, 4, 5, 6):
+            self._tampilkan_profil_dosen()
+        elif pilihan == 2:
+            self._tampilkan_jadwal_mengajar()
+        elif pilihan in (3, 4, 5, 6):
             print("\n[i] Fitur ini akan dikerjakan pada Tahap 3 (Role Dosen).")
         elif pilihan == 7:
             self._logout_pengguna()
+
+    def _tampilkan_profil_dosen(self):
+        tampilkan_header("PROFIL DOSEN")
+        profil = self.dosen_portal_service.profil_dosen(
+            self.pengguna_aktif.nidn,
+            dosen_aktif=self.pengguna_aktif,
+        )
+        if profil is None:
+            print("[!] Data profil dosen tidak ditemukan.")
+            return
+
+        self.pengguna_aktif.nama = profil["nama"]
+        self.pengguna_aktif.prodi = "" if profil["prodi"] == "-" else profil["prodi"]
+
+        print(f"NIDN                : {profil['nidn']}")
+        print(f"Nama                : {profil['nama']}")
+        print(f"Program Studi       : {profil['prodi']}")
+        print(f"Username            : {profil['username']}")
+        print(f"Jumlah Kelas Diampu : {profil['jumlah_kelas']}")
+        print(f"Total SKS Mengajar  : {profil['total_sks']}")
+
+    def _tampilkan_jadwal_mengajar(self):
+        tampilkan_header("JADWAL MENGAJAR DOSEN")
+        profil = self.dosen_portal_service.profil_dosen(
+            self.pengguna_aktif.nidn,
+            dosen_aktif=self.pengguna_aktif,
+        )
+        if profil is not None:
+            print(f"Dosen : {profil['nama']} (NIDN {profil['nidn']})")
+            print(f"Prodi : {profil['prodi']}\n")
+
+        jadwal = self.dosen_portal_service.jadwal_mengajar(self.pengguna_aktif.nidn)
+        if not jadwal:
+            print("[i] Belum ada kelas yang diampu oleh dosen ini.")
+
+        baris = [
+            [
+                idx,
+                item["kode_kelas"],
+                f"{item['kode_mk']} - {item['nama_mk']}" if item["nama_mk"] != "-" else item["kode_mk"],
+                item["sks"],
+                item["hari"],
+                item["jam"],
+                item["ruangan"],
+                f"{item['jumlah_peserta']}/{item['kapasitas']}",
+            ]
+            for idx, item in enumerate(jadwal, start=1)
+        ]
+        tampilkan_tabel(
+            ["No", "Kode Kelas", "Mata Kuliah", "SKS", "Hari", "Jam", "Ruangan", "Peserta/Kapasitas"],
+            baris,
+        )
+
+        if jadwal:
+            total_sks = sum(item["sks"] for item in jadwal)
+            belum_terjadwal = sum(1 for item in jadwal if not item["sudah_dijadwalkan"])
+            print(f"Total kelas diampu : {len(jadwal)} | Total SKS : {total_sks}")
+            if belum_terjadwal > 0:
+                print(f"[i] Terdapat {belum_terjadwal} kelas yang jadwalnya belum diatur oleh Admin.")
 
     # ------------------------------------------------------------------
     # MENU MAHASISWA (Tahap 4)

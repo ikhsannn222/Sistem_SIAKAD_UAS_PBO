@@ -430,6 +430,115 @@ class TestSIAKAD(unittest.TestCase):
         self.assertIn("88.00", output)
         self.assertIn("A=1, B=0, C=0, D=0, E=0", output)
 
+    def test_dosen_lihat_profil_dan_jadwal_mengajar_kosong(self):
+        output = self._jalankan_skenario(
+            [
+                "1",          # Login
+                "dosen1",
+                "123",
+                "1",          # Profil Dosen
+                "2",          # Lihat Jadwal Mengajar
+                "7",          # Logout
+                "2",          # Keluar
+            ]
+        )
+        self.assertIn("PROFIL DOSEN", output)
+        self.assertIn("0412018801", output)
+        self.assertIn("Pak Erryck", output)
+        self.assertIn("Teknik Informatika", output)
+        self.assertIn("JADWAL MENGAJAR", output)
+        self.assertIn("Belum ada kelas yang diampu", output)
+
+    def test_dosen_lihat_profil_dan_jadwal_mengajar_hanya_kelas_sendiri(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan(
+            "dosen.json",
+            [
+                {
+                    "nidn": "0412018801",
+                    "nama": "Pak Erryck",
+                    "prodi": "Teknik Informatika",
+                },
+                {
+                    "nidn": "0412018802",
+                    "nama": "Bu Sari",
+                    "prodi": "Sistem Informasi",
+                },
+            ],
+        )
+        storage.simpan(
+            "mata_kuliah.json",
+            [
+                {"kode": "PBO101", "nama": "Object Oriented Programming 1", "sks": 3},
+                {"kode": "IF202", "nama": "Basis Data", "sks": 4},
+            ],
+        )
+        storage.simpan(
+            "kelas_kuliah.json",
+            [
+                {
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 30,
+                    "hari": "Senin",
+                    "jam": "08:00-10:30",
+                    "ruangan": "R.301",
+                },
+                {
+                    "kode_kelas": "IF202-B",
+                    "kode_mk": "IF202",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 25,
+                    "hari": "",
+                    "jam": "",
+                    "ruangan": "",
+                },
+                {
+                    "kode_kelas": "IF202-A",
+                    "kode_mk": "IF202",
+                    "nidn_dosen": "0412018802",
+                    "kapasitas": 40,
+                    "hari": "Selasa",
+                    "jam": "10:00-12:30",
+                    "ruangan": "Lab.02",
+                },
+            ],
+        )
+        storage.simpan(
+            "krs.json",
+            [
+                {"nim": "2501001", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+            ],
+        )
+
+        output = self._jalankan_skenario(
+            [
+                "1",          # Login
+                "dosen1",
+                "123",
+                "1",          # Profil Dosen
+                "2",          # Lihat Jadwal Mengajar
+                "7",          # Logout
+                "2",          # Keluar
+            ]
+        )
+        self.assertIn("PROFIL DOSEN", output)
+        self.assertIn("Jumlah Kelas Diampu : 2", output)
+        self.assertIn("Total SKS Mengajar  : 7", output)
+        self.assertIn("JADWAL MENGAJAR", output)
+        self.assertIn("PBO101-A", output)
+        self.assertIn("Object Oriented Programming 1", output)
+        self.assertIn("Senin", output)
+        self.assertIn("08:00-10:30", output)
+        self.assertIn("R.301", output)
+        self.assertIn("1/30", output)
+        self.assertIn("IF202-B", output)
+        self.assertIn("0/25", output)
+        # Kelas milik dosen lain tidak boleh tampil di jadwal dosen1
+        self.assertNotIn("IF202-A", output)
+        self.assertNotIn("Lab.02", output)
+
 
 if __name__ == "__main__":
     unittest.main()

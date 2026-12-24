@@ -91,12 +91,11 @@ class Dosen(Pengguna):
 
     def tampilkan_profil(self):
         print("=== Profil Dosen ===")
-        print(f"NIDN     : {self.nidn}")
-        print(f"Nama     : {self.nama}")
+        print(f"NIDN          : {self.nidn}")
+        print(f"Nama          : {self.nama}")
+        print(f"Program Studi : {self.prodi or '-'}")
         if self.username:
-            print(f"Username : {self.username}")
-        if self.prodi:
-            print(f"Prodi    : {self.prodi}")
+            print(f"Username      : {self.username}")
 
     def daftar_menu(self):
         return [
