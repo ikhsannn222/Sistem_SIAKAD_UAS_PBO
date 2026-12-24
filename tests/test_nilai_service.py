@@ -144,6 +144,67 @@ class TestNilaiService(unittest.TestCase):
             self.assertIn("kehadiran", pesan.lower())
         self.assertEqual(len(self.service.semua()), 0)
 
+    def test_ubah_nilai_memperbarui_sebagian_atau_semua_komponen_dan_hitung_ulang(self):
+        self.service.input_nilai("0412018801", "PBO101-A", "2501001", 60, 60, 60, 60)
+
+        ok, pesan = self.service.ubah_nilai(
+            nidn_dosen="0412018801",
+            kode_kelas="pbo101-a",
+            nim="2501001",
+            kehadiran="",
+            tugas=None,
+            uts=80,
+            uas="92,5",
+        )
+        self.assertTrue(ok, pesan)
+        # NA = (0.1*60) + (0.2*60) + (0.3*80) + (0.4*92.5) = 6 + 12 + 24 + 37 = 79.0 -> B
+        self.assertIn("79.00", pesan)
+        self.assertIn("Huruf: B", pesan)
+
+        tersimpan = self.service.cari("2501001", "PBO101-A")
+        self.assertEqual(tersimpan.kehadiran, 60.0)
+        self.assertEqual(tersimpan.tugas, 60.0)
+        self.assertEqual(tersimpan.uts, 80.0)
+        self.assertEqual(tersimpan.uas, 92.5)
+        self.assertEqual(tersimpan.nilai_akhir, 79.0)
+        self.assertEqual(tersimpan.nilai_huruf, "B")
+
+        rekap = self.laporan_service.rekap_nilai()
+        self.assertEqual(rekap["items"][0]["nilai_akhir"], 79.0)
+        self.assertEqual(rekap["items"][0]["nilai_huruf"], "B")
+
+    def test_ubah_nilai_menolak_akses_kelas_dosen_lain_dan_nilai_belum_ada(self):
+        self.service.input_nilai("0412018802", "IF202-A", "2501002", 80, 80, 80, 80)
+
+        ok_dosen, pesan_dosen = self.service.ubah_nilai(
+            "0412018801", "IF202-A", "2501002", uts=90
+        )
+        self.assertFalse(ok_dosen)
+        self.assertIn("bukan kelas yang anda ampu", pesan_dosen.lower())
+
+        ok_belum, pesan_belum = self.service.ubah_nilai(
+            "0412018801", "PBO101-A", "2501001", uts=90
+        )
+        self.assertFalse(ok_belum)
+        self.assertIn("belum ada", pesan_belum.lower())
+
+        ok_kelas, pesan_kelas = self.service.ubah_nilai(
+            "0412018801", "ZZ999-A", "2501001", uts=90
+        )
+        self.assertFalse(ok_kelas)
+        self.assertIn("tidak ditemukan", pesan_kelas.lower())
+
+    def test_ubah_nilai_menolak_komponen_tidak_valid_tanpa_mengubah_data_lama(self):
+        self.service.input_nilai("0412018801", "PBO101-A", "2501001", 80, 80, 80, 80)
+
+        ok, pesan = self.service.ubah_nilai("0412018801", "PBO101-A", "2501001", uas=150)
+        self.assertFalse(ok)
+        self.assertIn("uas", pesan.lower())
+
+        tersimpan = self.service.cari("2501001", "PBO101-A")
+        self.assertEqual(tersimpan.uas, 80.0)
+        self.assertEqual(tersimpan.nilai_akhir, 80.0)
+
 
 if __name__ == "__main__":
     unittest.main()

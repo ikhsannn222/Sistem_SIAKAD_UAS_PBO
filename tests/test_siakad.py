@@ -782,6 +782,125 @@ class TestSIAKAD(unittest.TestCase):
         self.assertIn("sudah ada", output)
         self.assertIn("A=1, B=0, C=0, D=0, E=0", output)
 
+    def test_dosen_ubah_nilai_mahasiswa_dan_sinkron_dengan_laporan(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan(
+            "mahasiswa.json",
+            [
+                {
+                    "nim": "2501001",
+                    "nama": "Budi Santoso",
+                    "prodi": "Teknik Informatika",
+                    "angkatan": 2025,
+                },
+            ],
+        )
+        storage.simpan(
+            "dosen.json",
+            [
+                {
+                    "nidn": "0412018801",
+                    "nama": "Pak Erryck",
+                    "prodi": "Teknik Informatika",
+                },
+                {
+                    "nidn": "0412018802",
+                    "nama": "Bu Sari",
+                    "prodi": "Sistem Informasi",
+                },
+            ],
+        )
+        storage.simpan(
+            "mata_kuliah.json",
+            [
+                {"kode": "PBO101", "nama": "Object Oriented Programming 1", "sks": 3},
+                {"kode": "IF202", "nama": "Basis Data", "sks": 3},
+            ],
+        )
+        storage.simpan(
+            "kelas_kuliah.json",
+            [
+                {
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 30,
+                    "hari": "Senin",
+                    "jam": "08:00-10:30",
+                    "ruangan": "R.301",
+                },
+                {
+                    "kode_kelas": "IF202-A",
+                    "kode_mk": "IF202",
+                    "nidn_dosen": "0412018802",
+                    "kapasitas": 25,
+                    "hari": "Selasa",
+                    "jam": "09:00-11:30",
+                    "ruangan": "Lab.02",
+                },
+            ],
+        )
+        storage.simpan(
+            "krs.json",
+            [
+                {"nim": "2501001", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+            ],
+        )
+        storage.simpan(
+            "nilai.json",
+            [
+                {
+                    "nim": "2501001",
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "kehadiran": 60,
+                    "tugas": 60,
+                    "uts": 60,
+                    "uas": 60,
+                    "nilai_akhir": 60.0,
+                    "nilai_huruf": "C",
+                }
+            ],
+        )
+
+        output = self._jalankan_skenario(
+            [
+                "1",          # Login
+                "dosen1",
+                "123",
+                # Coba ubah nilai kelas dosen lain
+                "5",          # Ubah Nilai Mahasiswa
+                "IF202-A",
+                # Ubah nilai valid untuk Budi di PBO101-A (biarkan K & T tetap, ubah UTS & UAS)
+                "5",
+                "PBO101-A",
+                "2501001",
+                "",           # K tetap (60)
+                "",           # T tetap (60)
+                "abc",        # Invalid UTS
+                "80",         # UTS baru (24)
+                "120",        # Di luar rentang UAS
+                "92,5",       # UAS baru (37) -> NA = 79.00 (B)
+                "7",          # Logout
+                # Login sebagai Admin dan cek laporan akademik terupdate
+                "1",
+                "admin1",
+                "123",
+                "7",          # Laporan Akademik
+                "4",          # Rekap KRS dan Nilai
+                "5",
+                "8",
+                "2",          # Keluar
+            ]
+        )
+        self.assertIn("UBAH NILAI MAHASISWA", output)
+        self.assertIn("bukan kelas yang Anda ampu", output)
+        self.assertIn("harus berupa angka", output)
+        self.assertIn("Nilai maksimal adalah 100", output)
+        self.assertIn("berhasil diperbarui", output)
+        self.assertIn("NA: 79.00 (Huruf: B)", output)
+        self.assertIn("A=0, B=1, C=0, D=0, E=0", output)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -127,3 +127,82 @@ class NilaiService:
             f"Nilai mahasiswa NIM '{nim}' pada kelas '{kode_kelas}' berhasil disimpan. "
             f"NA: {nilai_baru.nilai_akhir:.2f} (Huruf: {nilai_baru.nilai_huruf}).",
         )
+
+    def ubah_nilai(
+        self,
+        nidn_dosen,
+        kode_kelas,
+        nim,
+        kehadiran=None,
+        tugas=None,
+        uts=None,
+        uas=None,
+    ):
+        kode_kelas = str(kode_kelas).strip()
+        nim = str(nim).strip()
+        if not kode_kelas or not nim:
+            return False, "Kode kelas dan NIM mahasiswa tidak boleh kosong."
+
+        kode_mk = ""
+        if self.kelas_kuliah_service is not None:
+            kelas = self.kelas_kuliah_service.cari_by_kode(kode_kelas)
+            if kelas is None:
+                return False, f"Kelas dengan kode '{kode_kelas}' tidak ditemukan."
+            if str(kelas.nidn_dosen).strip().lower() != str(nidn_dosen).strip().lower():
+                return (
+                    False,
+                    f"Akses ditolak: kelas '{kelas.kode_kelas}' bukan kelas yang Anda ampu.",
+                )
+            kode_kelas = kelas.kode_kelas
+            kode_mk = kelas.kode_mk
+
+        daftar = self._muat_mentah()
+        indeks = None
+        for i, item in enumerate(daftar):
+            if (
+                str(item.get("nim", "")).strip().lower() == nim.lower()
+                and str(item.get("kode_kelas", "")).strip().lower() == kode_kelas.lower()
+            ):
+                indeks = i
+                break
+
+        if indeks is None:
+            return (
+                False,
+                f"Nilai untuk mahasiswa NIM '{nim}' pada kelas '{kode_kelas}' belum ada. "
+                "Gunakan menu Input Nilai Mahasiswa terlebih dahulu.",
+            )
+
+        data_lama = daftar[indeks]
+        perubahan = {}
+        for kunci, label, mentah in (
+            ("kehadiran", "kehadiran", kehadiran),
+            ("tugas", "tugas", tugas),
+            ("uts", "UTS", uts),
+            ("uas", "UAS", uas),
+        ):
+            if mentah is None or (isinstance(mentah, str) and not mentah.strip()):
+                continue
+            angka, err = self._validasi_komponen(mentah, label)
+            if err is not None:
+                return False, err
+            perubahan[kunci] = angka
+
+        nilai_obj = Nilai.from_dict(data_lama)
+        if kode_mk and not nilai_obj.kode_mk:
+            nilai_obj.kode_mk = kode_mk
+        nilai_obj.perbarui_komponen(
+            kehadiran=perubahan.get("kehadiran"),
+            tugas=perubahan.get("tugas"),
+            uts=perubahan.get("uts"),
+            uas=perubahan.get("uas"),
+        )
+
+        daftar[indeks] = nilai_obj.to_dict()
+        self.storage.simpan(self.file_nilai, daftar)
+
+        return (
+            True,
+            f"Nilai mahasiswa NIM '{nilai_obj.nim}' pada kelas '{nilai_obj.kode_kelas}' berhasil diperbarui. "
+            f"NA: {nilai_obj.nilai_akhir:.2f} (Huruf: {nilai_obj.nilai_huruf}).",
+        )

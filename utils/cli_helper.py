@@ -90,6 +90,29 @@ def input_desimal(prompt, min_val=None, max_val=None, input_fn=input):
         return angka
 
 
+def input_desimal_opsional(prompt, default, min_val=None, max_val=None, input_fn=input):
+    while True:
+        mentah = str(input_fn(prompt)).strip()
+        if not mentah:
+            return default
+        try:
+            angka = float(mentah.replace(",", "."))
+        except ValueError:
+            print("[!] Input harus berupa angka (atau kosongkan untuk tetap). Silakan coba lagi.")
+            continue
+
+        if not math.isfinite(angka):
+            print("[!] Input harus berupa angka yang valid (atau kosongkan untuk tetap). Silakan coba lagi.")
+            continue
+        if min_val is not None and angka < min_val:
+            print(f"[!] Nilai minimal adalah {min_val:g}. Silakan coba lagi.")
+            continue
+        if max_val is not None and angka > max_val:
+            print(f"[!] Nilai maksimal adalah {max_val:g}. Silakan coba lagi.")
+            continue
+        return angka
+
+
 def konfirmasi(prompt, input_fn=input):
     while True:
         jawaban = str(input_fn(f"{prompt} (y/n): ")).strip().lower()

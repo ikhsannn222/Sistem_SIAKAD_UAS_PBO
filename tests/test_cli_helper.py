@@ -6,6 +6,7 @@ from utils.cli_helper import (
     input_angka,
     input_angka_opsional,
     input_desimal,
+    input_desimal_opsional,
     input_pilihan_menu,
     input_teks_opsional,
     input_teks_wajib,
@@ -62,6 +63,19 @@ class TestCLIHelper(unittest.TestCase):
         with redirect_stdout(buf):
             hasil = input_desimal("Nilai: ", min_val=0, max_val=100, input_fn=lambda _: next(inputs))
         self.assertEqual(hasil, 87.5)
+
+    def test_input_desimal_opsional_mengembalikan_default_atau_nilai_baru_valid(self):
+        self.assertEqual(
+            input_desimal_opsional("Nilai: ", default=80.0, min_val=0, max_val=100, input_fn=lambda _: "  "),
+            80.0,
+        )
+        inputs = iter(["salah", "120", "92,5"])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            hasil = input_desimal_opsional(
+                "Nilai: ", default=80.0, min_val=0, max_val=100, input_fn=lambda _: next(inputs)
+            )
+        self.assertEqual(hasil, 92.5)
 
     def test_konfirmasi_hanya_menerima_y_atau_n(self):
         inputs = iter(["maybe", "Y"])

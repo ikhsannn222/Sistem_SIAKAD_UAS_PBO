@@ -12,6 +12,7 @@ from utils.cli_helper import (
     input_angka,
     input_angka_opsional,
     input_desimal,
+    input_desimal_opsional,
     input_pilihan_menu,
     input_teks_opsional,
     input_teks_wajib,
@@ -1071,7 +1072,9 @@ class SIAKAD:
             self._tampilkan_daftar_mahasiswa_kelas()
         elif pilihan == 4:
             self._input_nilai_mahasiswa()
-        elif pilihan in (5, 6):
+        elif pilihan == 5:
+            self._ubah_nilai_mahasiswa()
+        elif pilihan == 6:
             print("\n[i] Fitur ini akan dikerjakan pada Tahap 3 (Role Dosen).")
         elif pilihan == 7:
             self._logout_pengguna()
@@ -1323,6 +1326,143 @@ class SIAKAD:
             tugas=tugas,
             uts=uts,
             uas=uas,
+        )
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _ubah_nilai_mahasiswa(self):
+        tampilkan_header("UBAH NILAI MAHASISWA")
+        daftar_kelas = self.dosen_portal_service.jadwal_mengajar(self.pengguna_aktif.nidn)
+        if not daftar_kelas:
+            print("[i] Belum ada kelas yang diampu oleh dosen ini.")
+            return
+
+        print("Kelas yang Anda Ampu:")
+        tampilkan_tabel(
+            ["No", "Kode Kelas", "Mata Kuliah", "Jadwal", "Peserta/Kapasitas"],
+            [
+                [
+                    idx,
+                    item["kode_kelas"],
+                    f"{item['kode_mk']} - {item['nama_mk']}" if item["nama_mk"] != "-" else item["kode_mk"],
+                    item["jadwal"],
+                    f"{item['jumlah_peserta']}/{item['kapasitas']}",
+                ]
+                for idx, item in enumerate(daftar_kelas, start=1)
+            ],
+        )
+        print()
+
+        kode_kelas = input_teks_opsional(
+            "Masukkan kode kelas (kosongkan untuk kembali): ",
+            default="",
+            input_fn=self.input_fn,
+        )
+        if not kode_kelas:
+            return
+
+        hasil, pesan = self.dosen_portal_service.daftar_mahasiswa_kelas(
+            self.pengguna_aktif.nidn,
+            kode_kelas,
+        )
+        if hasil is None:
+            print(f"\n[!] {pesan}")
+            return
+
+        mk_label = (
+            f"{hasil['kode_mk']} - {hasil['nama_mk']}"
+            if hasil["nama_mk"] != "-"
+            else hasil["kode_mk"]
+        )
+        print(f"\nKelas : {hasil['kode_kelas']} ({mk_label})")
+
+        baris = []
+        peta_dinilai = {}
+        for mhs in hasil["mahasiswa"]:
+            nilai_obj = self.nilai_service.cari(mhs["nim"], hasil["kode_kelas"])
+            if nilai_obj is not None:
+                peta_dinilai[str(mhs["nim"]).strip().lower()] = (mhs, nilai_obj)
+                baris.append(
+                    [
+                        len(baris) + 1,
+                        mhs["nim"],
+                        mhs["nama_mahasiswa"],
+                        f"{nilai_obj.kehadiran:g}",
+                        f"{nilai_obj.tugas:g}",
+                        f"{nilai_obj.uts:g}",
+                        f"{nilai_obj.uas:g}",
+                        f"{nilai_obj.nilai_akhir:.2f}",
+                        nilai_obj.nilai_huruf,
+                    ]
+                )
+
+        if not baris:
+            print(f"[i] Belum ada nilai yang dimasukkan pada kelas '{hasil['kode_kelas']}'.")
+            return
+
+        tampilkan_tabel(
+            ["No", "NIM", "Nama Mahasiswa", "K", "T", "UTS", "UAS", "NA", "Huruf"],
+            baris,
+        )
+        print()
+
+        nim = input_teks_opsional(
+            "Masukkan NIM mahasiswa (kosongkan untuk kembali): ",
+            default="",
+            input_fn=self.input_fn,
+        )
+        if not nim:
+            return
+
+        entri = peta_dinilai.get(nim.strip().lower())
+        if entri is None:
+            print(
+                f"\n[!] Nilai untuk mahasiswa NIM '{nim}' pada kelas '{hasil['kode_kelas']}' belum ada."
+            )
+            return
+
+        mhs_dipilih, nilai_lama = entri
+        print(
+            f"\nUbah nilai {mhs_dipilih['nama_mahasiswa']} (NIM {mhs_dipilih['nim']}) "
+            "(kosongkan jika tidak ingin mengubah):"
+        )
+        kehadiran_baru = input_desimal_opsional(
+            f"  Kehadiran (10%, [{nilai_lama.kehadiran:g}]): ",
+            default=nilai_lama.kehadiran,
+            min_val=NilaiService.NILAI_MIN,
+            max_val=NilaiService.NILAI_MAX,
+            input_fn=self.input_fn,
+        )
+        tugas_baru = input_desimal_opsional(
+            f"  Tugas     (20%, [{nilai_lama.tugas:g}]): ",
+            default=nilai_lama.tugas,
+            min_val=NilaiService.NILAI_MIN,
+            max_val=NilaiService.NILAI_MAX,
+            input_fn=self.input_fn,
+        )
+        uts_baru = input_desimal_opsional(
+            f"  UTS       (30%, [{nilai_lama.uts:g}]): ",
+            default=nilai_lama.uts,
+            min_val=NilaiService.NILAI_MIN,
+            max_val=NilaiService.NILAI_MAX,
+            input_fn=self.input_fn,
+        )
+        uas_baru = input_desimal_opsional(
+            f"  UAS       (40%, [{nilai_lama.uas:g}]): ",
+            default=nilai_lama.uas,
+            min_val=NilaiService.NILAI_MIN,
+            max_val=NilaiService.NILAI_MAX,
+            input_fn=self.input_fn,
+        )
+
+        ok, pesan = self.nilai_service.ubah_nilai(
+            nidn_dosen=self.pengguna_aktif.nidn,
+            kode_kelas=hasil["kode_kelas"],
+            nim=mhs_dipilih["nim"],
+            kehadiran=kehadiran_baru,
+            tugas=tugas_baru,
+            uts=uts_baru,
+            uas=uas_baru,
         )
         prefix = "[+]" if ok else "[!]"
         print(f"\n{prefix} {pesan}")
