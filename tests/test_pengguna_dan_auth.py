@@ -50,6 +50,19 @@ class TestPenggunaDanAuth(unittest.TestCase):
             self.assertIn(kata_kunci, output)
             self.assertIn("Logout", output)
 
+    def test_dosen_from_dan_to_dosen_dict(self):
+        raw = {
+            "nidn": "0412018801",
+            "nama": "Erryck Norrys, S.Kom.",
+            "prodi": "Teknik Informatika",
+        }
+        dosen = Dosen.from_dosen_dict(raw)
+        self.assertEqual(dosen.nidn, "0412018801")
+        self.assertEqual(dosen.ref_id, "0412018801")
+        self.assertEqual(dosen.nama, "Erryck Norrys, S.Kom.")
+        self.assertEqual(dosen.prodi, "Teknik Informatika")
+        self.assertEqual(dosen.to_dosen_dict(), raw)
+
     def test_mahasiswa_from_dan_to_mahasiswa_dict(self):
         raw = {
             "nim": "2501001",

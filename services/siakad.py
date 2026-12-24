@@ -1,5 +1,6 @@
 from models.pengguna import Admin, Dosen, Mahasiswa
 from services.auth_service import login
+from services.dosen_service import DosenService
 from services.mahasiswa_service import MahasiswaService
 from storage.penyimpanan_json import PenyimpananJSON
 from utils.cli_helper import (
@@ -22,7 +23,9 @@ class SIAKAD:
         self.storage = PenyimpananJSON(data_dir)
         self.storage.pastikan_file_ada("users.json", default=[])
         self.storage.pastikan_file_ada("mahasiswa.json", default=[])
+        self.storage.pastikan_file_ada("dosen.json", default=[])
         self.mahasiswa_service = MahasiswaService(self.storage)
+        self.dosen_service = DosenService(self.storage)
         self.pengguna_aktif = None
         self.input_fn = input_fn
 
@@ -62,6 +65,11 @@ class SIAKAD:
                 pengguna.nama = data_mhs.nama
                 pengguna.prodi = data_mhs.prodi
                 pengguna.angkatan = data_mhs.angkatan
+        elif isinstance(pengguna, Dosen):
+            data_dosen = self.dosen_service.cari_by_nidn(pengguna.nidn)
+            if data_dosen is not None:
+                pengguna.nama = data_dosen.nama
+                pengguna.prodi = data_dosen.prodi
 
         self.pengguna_aktif = pengguna
         print(f"\n[+] {pesan} Selamat datang, {pengguna.nama}!")
@@ -98,7 +106,7 @@ class SIAKAD:
         if pilihan == 1:
             self._menu_crud_mahasiswa()
         elif pilihan == 2:
-            print("\n[i] Fitur Kelola Data Dosen sedang dalam tahap pengerjaan (Tahap 2).")
+            self._menu_crud_dosen()
         elif pilihan == 3:
             print("\n[i] Fitur Kelola Mata Kuliah sedang dalam tahap pengerjaan (Tahap 2).")
         elif pilihan == 4:
@@ -230,6 +238,118 @@ class SIAKAD:
             return
 
         ok, pesan = self.mahasiswa_service.hapus(mhs.nim)
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _menu_crud_dosen(self):
+        while True:
+            tampilkan_menu(
+                "KELOLA DATA DOSEN (ADMIN)",
+                [
+                    "Tampilkan Daftar Dosen",
+                    "Tambah Dosen",
+                    "Ubah Data Dosen",
+                    "Hapus Dosen",
+                    "Kembali ke Menu Admin",
+                ],
+            )
+            pilihan = input_pilihan_menu(5, input_fn=self.input_fn)
+            if pilihan == 1:
+                self._tampilkan_daftar_dosen()
+            elif pilihan == 2:
+                self._tambah_dosen()
+            elif pilihan == 3:
+                self._ubah_dosen()
+            elif pilihan == 4:
+                self._hapus_dosen()
+            elif pilihan == 5:
+                break
+
+    def _tampilkan_daftar_dosen(self):
+        tampilkan_header("DAFTAR DOSEN")
+        daftar = self.dosen_service.semua()
+        baris = [
+            [idx, dosen.nidn, dosen.nama, dosen.prodi]
+            for idx, dosen in enumerate(daftar, start=1)
+        ]
+        tampilkan_tabel(["No", "NIDN", "Nama", "Program Studi"], baris)
+
+    def _tambah_dosen(self):
+        tampilkan_header("TAMBAH DATA DOSEN")
+        nidn = input_teks_wajib("NIDN             : ", input_fn=self.input_fn)
+        nama = input_teks_wajib("Nama Lengkap     : ", input_fn=self.input_fn)
+        prodi = input_teks_wajib("Program Studi    : ", input_fn=self.input_fn)
+        username = input_teks_opsional(
+            f"Username login [kosong = {nidn}]: ",
+            default=nidn,
+            input_fn=self.input_fn,
+        )
+        password = input_teks_opsional(
+            f"Password login [kosong = {DosenService.PASSWORD_DEFAULT}]: ",
+            default=DosenService.PASSWORD_DEFAULT,
+            input_fn=self.input_fn,
+        )
+
+        ok, pesan = self.dosen_service.tambah(
+            nidn=nidn,
+            nama=nama,
+            prodi=prodi,
+            username=username,
+            password=password,
+        )
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _ubah_dosen(self):
+        tampilkan_header("UBAH DATA DOSEN")
+        nidn = input_teks_wajib("Masukkan NIDN dosen yang ingin diubah: ", input_fn=self.input_fn)
+        dosen = self.dosen_service.cari_by_nidn(nidn)
+        if dosen is None:
+            print(f"\n[!] Dosen dengan NIDN '{nidn}' tidak ditemukan.")
+            return
+
+        print("\nData saat ini (kosongkan jika tidak ingin mengubah):")
+        print(f"  NIDN          : {dosen.nidn}")
+        print(f"  Nama          : {dosen.nama}")
+        print(f"  Program Studi : {dosen.prodi}\n")
+
+        nama_baru = input_teks_opsional(
+            f"Nama baru [{dosen.nama}]          : ",
+            default=dosen.nama,
+            input_fn=self.input_fn,
+        )
+        prodi_baru = input_teks_opsional(
+            f"Program studi baru [{dosen.prodi}]: ",
+            default=dosen.prodi,
+            input_fn=self.input_fn,
+        )
+
+        ok, pesan = self.dosen_service.ubah(
+            nidn=dosen.nidn,
+            nama=nama_baru,
+            prodi=prodi_baru,
+        )
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _hapus_dosen(self):
+        tampilkan_header("HAPUS DATA DOSEN")
+        nidn = input_teks_wajib("Masukkan NIDN dosen yang ingin dihapus: ", input_fn=self.input_fn)
+        dosen = self.dosen_service.cari_by_nidn(nidn)
+        if dosen is None:
+            print(f"\n[!] Dosen dengan NIDN '{nidn}' tidak ditemukan.")
+            return
+
+        print("\nData dosen yang akan dihapus:")
+        print(f"  NIDN          : {dosen.nidn}")
+        print(f"  Nama          : {dosen.nama}")
+        print(f"  Program Studi : {dosen.prodi}")
+
+        if not konfirmasi("Yakin ingin menghapus dosen ini beserta akun loginnya?", input_fn=self.input_fn):
+            print("\n[i] Penghapusan dibatalkan.")
+            return
+
+        ok, pesan = self.dosen_service.hapus(dosen.nidn)
         prefix = "[+]" if ok else "[!]"
         print(f"\n{prefix} {pesan}")
 

@@ -48,6 +48,16 @@ class TestSIAKAD(unittest.TestCase):
                 }
             ],
         )
+        storage.simpan(
+            "dosen.json",
+            [
+                {
+                    "nidn": "0412018801",
+                    "nama": "Pak Erryck",
+                    "prodi": "Teknik Informatika",
+                }
+            ],
+        )
 
     def tearDown(self):
         self.temp_dir.cleanup()
@@ -87,6 +97,7 @@ class TestSIAKAD(unittest.TestCase):
         )
         self.assertIn("MENU DOSEN", output)
         self.assertIn("0412018801", output)
+        self.assertIn("Teknik Informatika", output)
         self.assertNotIn("Kelola Data Mahasiswa", output)
         self.assertIn("Logout berhasil", output)
 
@@ -147,6 +158,63 @@ class TestSIAKAD(unittest.TestCase):
         self.assertIn("Rina Wijaya Updated", output)
         self.assertIn("Sistem Informasi", output)
         self.assertIn("2026", output)
+        self.assertIn("berhasil dihapus", output)
+        self.assertIn("Username tidak ditemukan", output)
+
+    def test_alur_lengkap_admin_crud_dosen_sampai_dosen_login_dan_hapus(self):
+        output = self._jalankan_skenario(
+            [
+                # 1. Login sebagai Admin
+                "1",
+                "admin1",
+                "123",
+                # 2. Masuk Kelola Data Dosen -> Tambah Dosen
+                "2",          # Kelola Data Dosen
+                "2",          # Tambah Dosen
+                "0412018899", # NIDN
+                "Dewi Anggraini, M.T.",  # Nama
+                "Sistem Informasi",      # Program Studi
+                "dewi99",     # Username akun
+                "pass99",     # Password akun
+                # 3. Tampilkan daftar dosen
+                "1",
+                # 4. Ubah dosen 0412018899
+                "3",
+                "0412018899",
+                "Dr. Dewi Anggraini",    # Nama baru
+                "",           # Program studi tetap
+                # 5. Kembali ke menu admin & logout
+                "5",
+                "8",
+                # 6. Login pakai akun dosen yang baru dibuat Admin
+                "1",
+                "dewi99",
+                "pass99",
+                "1",          # Profil Dosen
+                "7",          # Logout
+                # 7. Login kembali sebagai Admin & hapus dosen 0412018899
+                "1",
+                "admin1",
+                "123",
+                "2",          # Kelola Data Dosen
+                "4",          # Hapus Dosen
+                "0412018899",
+                "y",          # Konfirmasi hapus
+                "5",          # Kembali ke Menu Admin
+                "8",          # Logout
+                # 8. Coba login lagi pakai akun yang sudah dihapus -> harus ditolak
+                "1",
+                "dewi99",
+                "pass99",
+                # 9. Keluar aplikasi
+                "2",
+            ]
+        )
+        self.assertIn("berhasil ditambahkan", output)
+        self.assertIn("0412018899", output)
+        self.assertIn("berhasil diperbarui", output)
+        self.assertIn("Dr. Dewi Anggraini", output)
+        self.assertIn("Sistem Informasi", output)
         self.assertIn("berhasil dihapus", output)
         self.assertIn("Username tidak ditemukan", output)
 

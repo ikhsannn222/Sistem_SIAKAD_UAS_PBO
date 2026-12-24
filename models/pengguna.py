@@ -75,16 +75,26 @@ class Admin(Pengguna):
 class Dosen(Pengguna):
     """Data dan fungsi dosen, mewarisi Pengguna."""
 
-    def __init__(self, username, password, ref_id, nama="", prodi=""):
-        super().__init__(username, password, "dosen", ref_id, nama=nama)
-        self.nidn = ref_id
+    def __init__(
+        self,
+        username="",
+        password="",
+        ref_id=None,
+        nama="",
+        prodi="",
+        nidn=None,
+    ):
+        nidn_aktual = nidn if nidn is not None else ref_id
+        super().__init__(username, password, "dosen", nidn_aktual, nama=nama)
+        self.nidn = nidn_aktual
         self.prodi = prodi
 
     def tampilkan_profil(self):
         print("=== Profil Dosen ===")
-        print(f"Nama     : {self.nama}")
-        print(f"Username : {self.username}")
         print(f"NIDN     : {self.nidn}")
+        print(f"Nama     : {self.nama}")
+        if self.username:
+            print(f"Username : {self.username}")
         if self.prodi:
             print(f"Prodi    : {self.prodi}")
 
@@ -98,6 +108,24 @@ class Dosen(Pengguna):
             "Rekap Nilai Perkuliahan",
             "Logout",
         ]
+
+    def to_dosen_dict(self):
+        return {
+            "nidn": self.nidn,
+            "nama": self.nama,
+            "prodi": self.prodi,
+        }
+
+    @classmethod
+    def from_dosen_dict(cls, data, username="", password=""):
+        return cls(
+            username=username,
+            password=password,
+            ref_id=data.get("nidn"),
+            nama=data.get("nama", ""),
+            prodi=data.get("prodi", ""),
+            nidn=data.get("nidn"),
+        )
 
 
 class Mahasiswa(Pengguna):
