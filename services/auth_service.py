@@ -1,5 +1,5 @@
-import json
 from models.pengguna import Admin, Dosen, Mahasiswa
+from storage.penyimpanan_json import PenyimpananJSON
 
 
 def buat_objek_pengguna(data):
@@ -7,23 +7,21 @@ def buat_objek_pengguna(data):
     username = data.get("username", "")
     password = data.get("password", "")
     ref_id = data.get("ref_id")
+    nama = data.get("nama", "")
 
     if role == "admin":
-        return Admin(username, password, ref_id)
+        return Admin(username, password, ref_id, nama=nama)
     if role == "dosen":
-        return Dosen(username, password, ref_id)
+        return Dosen(username, password, ref_id, nama=nama)
     if role == "mahasiswa":
-        return Mahasiswa(username, password, ref_id)
+        return Mahasiswa(username, password, ref_id, nama=nama)
     return None
 
 
 def muat_data_users(path_file="data/users.json"):
-    try:
-        with open(path_file, "r", encoding="utf-8") as file:
-            data = json.load(file)
-            return data if isinstance(data, list) else []
-    except (FileNotFoundError, json.JSONDecodeError):
-        return []
+    storage = PenyimpananJSON()
+    data = storage.baca(path_file, default=[])
+    return data if isinstance(data, list) else []
 
 
 def login_dari_data(username, password, daftar_users):
@@ -38,7 +36,7 @@ def login_dari_data(username, password, daftar_users):
             pengguna = buat_objek_pengguna(data)
             if pengguna is None:
                 return None, f"Role '{data.get('role')}' tidak dikenali."
-            if pengguna.cek_password(password):
+            if pengguna.login(password):
                 return pengguna, f"Login berhasil sebagai {pengguna.role}."
             return None, "Password salah."
 
