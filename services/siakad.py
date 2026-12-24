@@ -1,6 +1,7 @@
 from models.pengguna import Admin, Dosen, Mahasiswa
 from services.auth_service import login
 from services.dosen_service import DosenService
+from services.kelas_kuliah_service import KelasKuliahService
 from services.mahasiswa_service import MahasiswaService
 from services.mata_kuliah_service import MataKuliahService
 from storage.penyimpanan_json import PenyimpananJSON
@@ -26,9 +27,15 @@ class SIAKAD:
         self.storage.pastikan_file_ada("mahasiswa.json", default=[])
         self.storage.pastikan_file_ada("dosen.json", default=[])
         self.storage.pastikan_file_ada("mata_kuliah.json", default=[])
+        self.storage.pastikan_file_ada("kelas_kuliah.json", default=[])
         self.mahasiswa_service = MahasiswaService(self.storage)
         self.dosen_service = DosenService(self.storage)
         self.mata_kuliah_service = MataKuliahService(self.storage)
+        self.kelas_kuliah_service = KelasKuliahService(
+            self.storage,
+            mata_kuliah_service=self.mata_kuliah_service,
+            dosen_service=self.dosen_service,
+        )
         self.pengguna_aktif = None
         self.input_fn = input_fn
 
@@ -113,9 +120,9 @@ class SIAKAD:
         elif pilihan == 3:
             self._menu_crud_mata_kuliah()
         elif pilihan == 4:
-            print("\n[i] Fitur Kelola Kelas Perkuliahan sedang dalam tahap pengerjaan (Tahap 2).")
+            self._menu_crud_kelas()
         elif pilihan == 5:
-            print("\n[i] Fitur Kelola Jadwal Perkuliahan sedang dalam tahap pengerjaan (Tahap 2).")
+            self._menu_kelola_jadwal()
         elif pilihan == 6:
             print("\n[i] Fitur Lihat Data KRS Mahasiswa sedang dalam tahap pengerjaan (Tahap 2).")
         elif pilihan == 7:
@@ -456,6 +463,264 @@ class SIAKAD:
             return
 
         ok, pesan = self.mata_kuliah_service.hapus(mk.kode)
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _nama_mk_label(self, kode_mk):
+        mk = self.mata_kuliah_service.cari_by_kode(kode_mk)
+        return f"{kode_mk} - {mk.nama}" if mk is not None else kode_mk
+
+    def _nama_dosen_label(self, nidn_dosen):
+        dosen = self.dosen_service.cari_by_nidn(nidn_dosen)
+        return f"{dosen.nama} ({nidn_dosen})" if dosen is not None else nidn_dosen
+
+    def _menu_crud_kelas(self):
+        while True:
+            tampilkan_menu(
+                "KELOLA KELAS PERKULIAHAN (ADMIN)",
+                [
+                    "Tampilkan Daftar Kelas",
+                    "Buat Kelas Baru",
+                    "Ubah Data Kelas",
+                    "Hapus Kelas",
+                    "Kembali ke Menu Admin",
+                ],
+            )
+            pilihan = input_pilihan_menu(5, input_fn=self.input_fn)
+            if pilihan == 1:
+                self._tampilkan_daftar_kelas()
+            elif pilihan == 2:
+                self._tambah_kelas()
+            elif pilihan == 3:
+                self._ubah_kelas()
+            elif pilihan == 4:
+                self._hapus_kelas()
+            elif pilihan == 5:
+                break
+
+    def _tampilkan_daftar_kelas(self):
+        tampilkan_header("DAFTAR KELAS PERKULIAHAN")
+        daftar = self.kelas_kuliah_service.semua()
+        baris = [
+            [
+                idx,
+                kelas.kode_kelas,
+                self._nama_mk_label(kelas.kode_mk),
+                self._nama_dosen_label(kelas.nidn_dosen),
+                kelas.kapasitas,
+                kelas.format_jadwal(),
+            ]
+            for idx, kelas in enumerate(daftar, start=1)
+        ]
+        tampilkan_tabel(
+            ["No", "Kode Kelas", "Mata Kuliah", "Dosen Pengampu", "Kapasitas", "Jadwal"],
+            baris,
+        )
+
+    def _tambah_kelas(self):
+        tampilkan_header("BUAT KELAS PERKULIAHAN BARU")
+        daftar_mk = self.mata_kuliah_service.semua()
+        if not daftar_mk:
+            print("\n[!] Data mata kuliah belum tersedia. Tambahkan mata kuliah terlebih dahulu.")
+            return
+        daftar_dosen = self.dosen_service.semua()
+        if not daftar_dosen:
+            print("\n[!] Data dosen belum tersedia. Tambahkan dosen terlebih dahulu.")
+            return
+
+        print("\nDaftar Mata Kuliah Tersedia:")
+        tampilkan_tabel(
+            ["No", "Kode", "Nama Mata Kuliah", "SKS"],
+            [[idx, mk.kode, mk.nama, mk.sks] for idx, mk in enumerate(daftar_mk, start=1)],
+        )
+        print("\nDaftar Dosen Tersedia:")
+        tampilkan_tabel(
+            ["No", "NIDN", "Nama", "Program Studi"],
+            [[idx, d.nidn, d.nama, d.prodi] for idx, d in enumerate(daftar_dosen, start=1)],
+        )
+        print()
+
+        kode_kelas = input_teks_wajib("Kode Kelas (mis. PBO101-A) : ", input_fn=self.input_fn)
+        kode_mk = input_teks_wajib("Kode Mata Kuliah           : ", input_fn=self.input_fn)
+        nidn_dosen = input_teks_wajib("NIDN Dosen Pengampu        : ", input_fn=self.input_fn)
+        kapasitas = input_angka(
+            f"Kapasitas ({KelasKuliahService.KAPASITAS_MIN}-{KelasKuliahService.KAPASITAS_MAX})          : ",
+            min_val=KelasKuliahService.KAPASITAS_MIN,
+            max_val=KelasKuliahService.KAPASITAS_MAX,
+            input_fn=self.input_fn,
+        )
+
+        ok, pesan = self.kelas_kuliah_service.tambah(
+            kode_kelas=kode_kelas,
+            kode_mk=kode_mk,
+            nidn_dosen=nidn_dosen,
+            kapasitas=kapasitas,
+        )
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _ubah_kelas(self):
+        tampilkan_header("UBAH DATA KELAS PERKULIAHAN")
+        kode_kelas = input_teks_wajib("Masukkan kode kelas yang ingin diubah: ", input_fn=self.input_fn)
+        kelas = self.kelas_kuliah_service.cari_by_kode(kode_kelas)
+        if kelas is None:
+            print(f"\n[!] Kelas dengan kode '{kode_kelas}' tidak ditemukan.")
+            return
+
+        print("\nData saat ini (kosongkan jika tidak ingin mengubah):")
+        print(f"  Kode Kelas     : {kelas.kode_kelas}")
+        print(f"  Mata Kuliah    : {self._nama_mk_label(kelas.kode_mk)}")
+        print(f"  Dosen Pengampu : {self._nama_dosen_label(kelas.nidn_dosen)}")
+        print(f"  Kapasitas      : {kelas.kapasitas}")
+        print(f"  Jadwal         : {kelas.format_jadwal()}\n")
+
+        kode_mk_baru = input_teks_opsional(
+            f"Kode MK baru [{kelas.kode_mk}]          : ",
+            default=kelas.kode_mk,
+            input_fn=self.input_fn,
+        )
+        nidn_baru = input_teks_opsional(
+            f"NIDN dosen baru [{kelas.nidn_dosen}] : ",
+            default=kelas.nidn_dosen,
+            input_fn=self.input_fn,
+        )
+        kapasitas_baru = input_angka_opsional(
+            f"Kapasitas baru [{kelas.kapasitas}]          : ",
+            default=kelas.kapasitas,
+            min_val=KelasKuliahService.KAPASITAS_MIN,
+            max_val=KelasKuliahService.KAPASITAS_MAX,
+            input_fn=self.input_fn,
+        )
+
+        ok, pesan = self.kelas_kuliah_service.ubah(
+            kode_kelas=kelas.kode_kelas,
+            kode_mk=kode_mk_baru,
+            nidn_dosen=nidn_baru,
+            kapasitas=kapasitas_baru,
+        )
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _hapus_kelas(self):
+        tampilkan_header("HAPUS KELAS PERKULIAHAN")
+        kode_kelas = input_teks_wajib("Masukkan kode kelas yang ingin dihapus: ", input_fn=self.input_fn)
+        kelas = self.kelas_kuliah_service.cari_by_kode(kode_kelas)
+        if kelas is None:
+            print(f"\n[!] Kelas dengan kode '{kode_kelas}' tidak ditemukan.")
+            return
+
+        print("\nData kelas yang akan dihapus:")
+        print(f"  Kode Kelas     : {kelas.kode_kelas}")
+        print(f"  Mata Kuliah    : {self._nama_mk_label(kelas.kode_mk)}")
+        print(f"  Dosen Pengampu : {self._nama_dosen_label(kelas.nidn_dosen)}")
+        print(f"  Kapasitas      : {kelas.kapasitas}")
+        print(f"  Jadwal         : {kelas.format_jadwal()}")
+
+        if not konfirmasi("Yakin ingin menghapus kelas ini?", input_fn=self.input_fn):
+            print("\n[i] Penghapusan dibatalkan.")
+            return
+
+        ok, pesan = self.kelas_kuliah_service.hapus(kelas.kode_kelas)
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _menu_kelola_jadwal(self):
+        while True:
+            tampilkan_menu(
+                "KELOLA JADWAL PERKULIAHAN (ADMIN)",
+                [
+                    "Tampilkan Jadwal Perkuliahan",
+                    "Atur / Ubah Jadwal Kelas",
+                    "Kosongkan Jadwal Kelas",
+                    "Kembali ke Menu Admin",
+                ],
+            )
+            pilihan = input_pilihan_menu(4, input_fn=self.input_fn)
+            if pilihan == 1:
+                self._tampilkan_jadwal_perkuliahan()
+            elif pilihan == 2:
+                self._atur_jadwal_kelas()
+            elif pilihan == 3:
+                self._hapus_jadwal_kelas()
+            elif pilihan == 4:
+                break
+
+    def _tampilkan_jadwal_perkuliahan(self):
+        tampilkan_header("JADWAL PERKULIAHAN")
+        daftar = self.kelas_kuliah_service.semua()
+        baris = [
+            [
+                idx,
+                kelas.kode_kelas,
+                self._nama_mk_label(kelas.kode_mk),
+                self._nama_dosen_label(kelas.nidn_dosen),
+                kelas.hari or "-",
+                kelas.jam or "-",
+                kelas.ruangan or "-",
+            ]
+            for idx, kelas in enumerate(daftar, start=1)
+        ]
+        tampilkan_tabel(
+            ["No", "Kode Kelas", "Mata Kuliah", "Dosen", "Hari", "Jam", "Ruangan"],
+            baris,
+        )
+
+    def _atur_jadwal_kelas(self):
+        tampilkan_header("ATUR / UBAH JADWAL KELAS")
+        daftar_kelas = self.kelas_kuliah_service.semua()
+        if not daftar_kelas:
+            print("\n[!] Data kelas belum tersedia. Buat kelas terlebih dahulu.")
+            return
+
+        tampilkan_tabel(
+            ["No", "Kode Kelas", "Mata Kuliah", "Dosen", "Jadwal Saat Ini"],
+            [
+                [
+                    idx,
+                    k.kode_kelas,
+                    self._nama_mk_label(k.kode_mk),
+                    self._nama_dosen_label(k.nidn_dosen),
+                    k.format_jadwal(),
+                ]
+                for idx, k in enumerate(daftar_kelas, start=1)
+            ],
+        )
+        print()
+
+        kode_kelas = input_teks_wajib("Kode Kelas                        : ", input_fn=self.input_fn)
+        kelas = self.kelas_kuliah_service.cari_by_kode(kode_kelas)
+        if kelas is None:
+            print(f"\n[!] Kelas dengan kode '{kode_kelas}' tidak ditemukan.")
+            return
+
+        hari_list = ", ".join(KelasKuliahService.DAFTAR_HARI)
+        hari = input_teks_wajib(f"Hari ({hari_list}): ", input_fn=self.input_fn)
+        jam = input_teks_wajib("Jam (HH:MM-HH:MM, mis 08:00-10:30): ", input_fn=self.input_fn)
+        ruangan = input_teks_wajib("Ruangan (mis. R.301)              : ", input_fn=self.input_fn)
+
+        ok, pesan = self.kelas_kuliah_service.atur_jadwal(
+            kode_kelas=kelas.kode_kelas,
+            hari=hari,
+            jam=jam,
+            ruangan=ruangan,
+        )
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _hapus_jadwal_kelas(self):
+        tampilkan_header("KOSONGKAN JADWAL KELAS")
+        kode_kelas = input_teks_wajib("Masukkan kode kelas yang jadwalnya akan dikosongkan: ", input_fn=self.input_fn)
+        kelas = self.kelas_kuliah_service.cari_by_kode(kode_kelas)
+        if kelas is None:
+            print(f"\n[!] Kelas dengan kode '{kode_kelas}' tidak ditemukan.")
+            return
+
+        print(f"\nJadwal saat ini untuk kelas '{kelas.kode_kelas}': {kelas.format_jadwal()}")
+        if not konfirmasi("Yakin ingin mengosongkan jadwal kelas ini?", input_fn=self.input_fn):
+            print("\n[i] Pembatalan berhasil.")
+            return
+
+        ok, pesan = self.kelas_kuliah_service.hapus_jadwal(kelas.kode_kelas)
         prefix = "[+]" if ok else "[!]"
         print(f"\n{prefix} {pesan}")
 

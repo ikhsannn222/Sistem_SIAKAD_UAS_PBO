@@ -68,6 +68,7 @@ class TestSIAKAD(unittest.TestCase):
                 }
             ],
         )
+        storage.simpan("kelas_kuliah.json", [])
 
     def tearDown(self):
         self.temp_dir.cleanup()
@@ -264,6 +265,65 @@ class TestSIAKAD(unittest.TestCase):
         self.assertIn("IF202", output)
         self.assertIn("berhasil diperbarui", output)
         self.assertIn("Sistem Basis Data", output)
+        self.assertIn("berhasil dihapus", output)
+
+    def test_alur_lengkap_admin_kelola_kelas_dan_jadwal(self):
+        output = self._jalankan_skenario(
+            [
+                # 1. Login sebagai Admin
+                "1",
+                "admin1",
+                "123",
+                # 2. Kelola Kelas Perkuliahan -> Buat Kelas Baru
+                "4",              # Kelola Kelas Perkuliahan
+                "2",              # Buat Kelas Baru
+                "PBO101-A",       # Kode kelas
+                "PBO101",         # Kode MK
+                "0412018801",     # NIDN dosen pengampu
+                "35",             # Kapasitas
+                # 3. Tampilkan Daftar Kelas
+                "1",
+                # 4. Ubah kapasitas kelas
+                "3",
+                "PBO101-A",
+                "",               # MK tetap
+                "",               # Dosen tetap
+                "40",             # Kapasitas baru
+                # 5. Kembali ke Menu Admin
+                "5",
+                # 6. Kelola Jadwal Perkuliahan -> Atur Jadwal
+                "5",              # Kelola Jadwal Perkuliahan
+                "2",              # Atur / Ubah Jadwal Kelas
+                "PBO101-A",       # Kode kelas
+                "Selasa",         # Hari
+                "08:00-10:30",    # Jam
+                "Lab.02",         # Ruangan
+                # 7. Tampilkan Jadwal Perkuliahan
+                "1",
+                # 8. Kosongkan Jadwal Kelas
+                "3",
+                "PBO101-A",
+                "y",
+                # 9. Kembali ke Menu Admin, Hapus Kelas
+                "4",
+                "4",              # Kelola Kelas Perkuliahan
+                "4",              # Hapus Kelas
+                "PBO101-A",
+                "y",
+                # 10. Kembali, logout, keluar
+                "5",
+                "8",
+                "2",
+            ]
+        )
+        self.assertIn("berhasil dibuat", output)
+        self.assertIn("PBO101-A", output)
+        self.assertIn("berhasil diperbarui", output)
+        self.assertIn("berhasil diatur", output)
+        self.assertIn("Selasa", output)
+        self.assertIn("08:00-10:30", output)
+        self.assertIn("Lab.02", output)
+        self.assertIn("berhasil dikosongkan", output)
         self.assertIn("berhasil dihapus", output)
 
 

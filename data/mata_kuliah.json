@@ -3,5 +3,10 @@
     "kode": "PBO101",
     "nama": "Object Oriented Programming 1",
     "sks": 3
+  },
+  {
+    "kode": "IF202",
+    "nama": "Basis Data",
+    "sks": 3
   }
 ]

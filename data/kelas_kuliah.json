@@ -1,0 +1,20 @@
+[
+  {
+    "kode_kelas": "PBO101-A",
+    "kode_mk": "PBO101",
+    "nidn_dosen": "0412018801",
+    "kapasitas": 30,
+    "hari": "",
+    "jam": "",
+    "ruangan": ""
+  },
+  {
+    "kode_kelas": "IF202-A",
+    "kode_mk": "IF202",
+    "nidn_dosen": "0412018802",
+    "kapasitas": 30,
+    "hari": "Senin",
+    "jam": "09:00-17:00",
+    "ruangan": "R.201"
+  }
+]
