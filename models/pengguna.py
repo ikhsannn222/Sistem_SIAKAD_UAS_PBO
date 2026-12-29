@@ -148,14 +148,12 @@ class Mahasiswa(Pengguna):
 
     def tampilkan_profil(self):
         print("=== Profil Mahasiswa ===")
-        print(f"NIM      : {self.nim}")
-        print(f"Nama     : {self.nama}")
+        print(f"NIM           : {self.nim}")
+        print(f"Nama          : {self.nama}")
+        print(f"Program Studi : {self.prodi or '-'}")
+        print(f"Angkatan      : {self.angkatan if self.angkatan is not None else '-'}")
         if self.username:
-            print(f"Username : {self.username}")
-        if self.prodi:
-            print(f"Prodi    : {self.prodi}")
-        if self.angkatan is not None:
-            print(f"Angkatan : {self.angkatan}")
+            print(f"Username      : {self.username}")
 
     def daftar_menu(self):
         return [

@@ -126,6 +126,28 @@ class TestMahasiswaService(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("tidak ditemukan", pesan.lower())
 
+    def test_hapus_mahasiswa_ditolak_jika_masih_punya_krs_atau_nilai(self):
+        self.service.tambah("2501002", "Citra", "Informatika", 2025, username="citra", password="123")
+        self.storage.simpan(
+            "krs.json",
+            [{"nim": "2501002", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"}],
+        )
+
+        ok_krs, pesan_krs = self.service.hapus("2501002")
+        self.assertFalse(ok_krs)
+        self.assertIn("krs", pesan_krs.lower())
+        self.assertIsNotNone(self.service.cari_by_nim("2501002"))
+
+        self.storage.simpan("krs.json", [])
+        self.storage.simpan(
+            "nilai.json",
+            [{"nim": "2501002", "kode_kelas": "PBO101-A", "kehadiran": 90, "tugas": 85, "uts": 80, "uas": 85}],
+        )
+        ok_nilai, pesan_nilai = self.service.hapus("2501002")
+        self.assertFalse(ok_nilai)
+        self.assertIn("nilai", pesan_nilai.lower())
+        self.assertIsNotNone(self.service.cari_by_nim("2501002"))
+
 
 if __name__ == "__main__":
     unittest.main()

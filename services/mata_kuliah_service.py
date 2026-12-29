@@ -7,9 +7,15 @@ class MataKuliahService:
     SKS_MIN = 1
     SKS_MAX = 6
 
-    def __init__(self, storage, file_mata_kuliah="mata_kuliah.json"):
+    def __init__(
+        self,
+        storage,
+        file_mata_kuliah="mata_kuliah.json",
+        file_kelas="kelas_kuliah.json",
+    ):
         self.storage = storage
         self.file_mata_kuliah = file_mata_kuliah
+        self.file_kelas = file_kelas
 
     def _muat_mentah(self):
         data = self.storage.baca(self.file_mata_kuliah, default=[])
@@ -105,6 +111,22 @@ class MataKuliahService:
 
         if mk_terhapus is None:
             return False, f"Mata kuliah dengan kode '{kode}' tidak ditemukan."
+
+        daftar_kelas = self.storage.baca(self.file_kelas, default=[])
+        if isinstance(daftar_kelas, list):
+            kelas_terkait = [
+                str(k.get("kode_kelas", "")).strip()
+                for k in daftar_kelas
+                if isinstance(k, dict)
+                and str(k.get("kode_mk", "")).strip().lower() == target
+            ]
+            if kelas_terkait:
+                daftar_kode = ", ".join(kelas_terkait)
+                return (
+                    False,
+                    f"Mata kuliah '{mk_terhapus['nama']}' (Kode {mk_terhapus['kode']}) "
+                    f"tidak dapat dihapus karena masih digunakan pada kelas: {daftar_kode}.",
+                )
 
         self.storage.simpan(self.file_mata_kuliah, daftar_mk_baru)
 

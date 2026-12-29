@@ -111,6 +111,19 @@ class TestMataKuliahService(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("tidak ditemukan", pesan.lower())
 
+    def test_hapus_mata_kuliah_ditolak_jika_masih_dipakai_kelas(self):
+        self.service.tambah("IF201", "Struktur Data", 3)
+        self.storage.simpan(
+            "kelas_kuliah.json",
+            [{"kode_kelas": "IF201-A", "kode_mk": "IF201", "nidn_dosen": "0412018801", "kapasitas": 30}],
+        )
+
+        ok, pesan = self.service.hapus("IF201")
+        self.assertFalse(ok)
+        self.assertIn("masih digunakan pada kelas", pesan.lower())
+        self.assertIn("IF201-A", pesan)
+        self.assertIsNotNone(self.service.cari_by_kode("IF201"))
+
 
 if __name__ == "__main__":
     unittest.main()

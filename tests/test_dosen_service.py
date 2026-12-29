@@ -135,6 +135,19 @@ class TestDosenService(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("tidak ditemukan", pesan.lower())
 
+    def test_hapus_dosen_ditolak_jika_masih_mengampu_kelas(self):
+        self.service.tambah("0412018802", "Dr. Sari", "Informatika", username="sari", password="123")
+        self.storage.simpan(
+            "kelas_kuliah.json",
+            [{"kode_kelas": "IF202-A", "kode_mk": "IF202", "nidn_dosen": "0412018802", "kapasitas": 30}],
+        )
+
+        ok, pesan = self.service.hapus("0412018802")
+        self.assertFalse(ok)
+        self.assertIn("masih mengampu kelas", pesan.lower())
+        self.assertIn("IF202-A", pesan)
+        self.assertIsNotNone(self.service.cari_by_nidn("0412018802"))
+
 
 if __name__ == "__main__":
     unittest.main()

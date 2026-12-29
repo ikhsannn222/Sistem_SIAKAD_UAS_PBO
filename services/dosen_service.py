@@ -6,10 +6,17 @@ class DosenService:
 
     PASSWORD_DEFAULT = "123"
 
-    def __init__(self, storage, file_dosen="dosen.json", file_users="users.json"):
+    def __init__(
+        self,
+        storage,
+        file_dosen="dosen.json",
+        file_users="users.json",
+        file_kelas="kelas_kuliah.json",
+    ):
         self.storage = storage
         self.file_dosen = file_dosen
         self.file_users = file_users
+        self.file_kelas = file_kelas
 
     def _muat_mentah_dosen(self):
         data = self.storage.baca(self.file_dosen, default=[])
@@ -127,6 +134,22 @@ class DosenService:
 
         if dosen_terhapus is None:
             return False, f"Dosen dengan NIDN '{nidn}' tidak ditemukan."
+
+        daftar_kelas = self.storage.baca(self.file_kelas, default=[])
+        if isinstance(daftar_kelas, list):
+            kelas_terkait = [
+                str(k.get("kode_kelas", "")).strip()
+                for k in daftar_kelas
+                if isinstance(k, dict)
+                and str(k.get("nidn_dosen", "")).strip().lower() == target
+            ]
+            if kelas_terkait:
+                daftar_kode = ", ".join(kelas_terkait)
+                return (
+                    False,
+                    f"Dosen '{dosen_terhapus['nama']}' (NIDN {dosen_terhapus['nidn']}) "
+                    f"tidak dapat dihapus karena masih mengampu kelas: {daftar_kode}.",
+                )
 
         self.storage.simpan(self.file_dosen, daftar_dosen_baru)
 

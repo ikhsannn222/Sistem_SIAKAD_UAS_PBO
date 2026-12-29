@@ -8,5 +8,20 @@
     "kode": "IF202",
     "nama": "Basis Data",
     "sks": 3
+  },
+  {
+    "kode": "IF203",
+    "nama": "Algoritma dan Struktur Data",
+    "sks": 3
+  },
+  {
+    "kode": "SI201",
+    "nama": "Analisis dan Perancangan Sistem",
+    "sks": 3
+  },
+  {
+    "kode": "IF204",
+    "nama": "Jaringan Komputer",
+    "sks": 2
   }
 ]

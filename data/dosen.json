@@ -1,12 +1,22 @@
 [
   {
     "nidn": "0412018801",
-    "nama": "e",
-    "prodi": "indonesia"
+    "nama": "Erryck Norrys, S.Kom.",
+    "prodi": "Teknik Informatika"
   },
   {
     "nidn": "0412018802",
     "nama": "Dr. Sari Wulandari, M.Kom.",
+    "prodi": "Teknik Informatika"
+  },
+  {
+    "nidn": "0415038903",
+    "nama": "Hendra Wijaya, M.T.",
+    "prodi": "Sistem Informasi"
+  },
+  {
+    "nidn": "0421079004",
+    "nama": "Ratna Dewi, M.Kom.",
     "prodi": "Teknik Informatika"
   }
 ]

@@ -9,6 +9,30 @@
     "nim": "255520113",
     "nama": "Muhamad Ikhsan Maulana",
     "prodi": "Teknik Informatika",
+    "angkatan": 2025
+  },
+  {
+    "nim": "2501002",
+    "nama": "Citra Lestari",
+    "prodi": "Sistem Informasi",
+    "angkatan": 2025
+  },
+  {
+    "nim": "2501003",
+    "nama": "Deni Pratama",
+    "prodi": "Teknik Informatika",
+    "angkatan": 2025
+  },
+  {
+    "nim": "2401004",
+    "nama": "Nadia Putri Rahmawati",
+    "prodi": "Sistem Informasi",
+    "angkatan": 2024
+  },
+  {
+    "nim": "2601005",
+    "nama": "Rizky Fauzan",
+    "prodi": "Teknik Informatika",
     "angkatan": 2026
   }
 ]

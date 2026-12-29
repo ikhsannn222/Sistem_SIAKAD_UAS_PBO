@@ -1015,6 +1015,100 @@ class TestSIAKAD(unittest.TestCase):
         self.assertIn("Tertinggi / Terendah  : 88.00 / 88.00", output)
         self.assertIn("A=1, B=0, C=0, D=0, E=0", output)
 
+    def test_mahasiswa_lihat_profil_dan_mata_kuliah_serta_kelas_tersedia(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan(
+            "mata_kuliah.json",
+            [
+                {"kode": "PBO101", "nama": "Object Oriented Programming 1", "sks": 3},
+                {"kode": "IF202", "nama": "Basis Data", "sks": 3},
+                {"kode": "IF203", "nama": "Algoritma dan Struktur Data", "sks": 3},
+            ],
+        )
+        storage.simpan(
+            "kelas_kuliah.json",
+            [
+                {
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 30,
+                    "hari": "Senin",
+                    "jam": "08:00-10:30",
+                    "ruangan": "R.302",
+                },
+                {
+                    "kode_kelas": "IF202-A",
+                    "kode_mk": "IF202",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 25,
+                    "hari": "",
+                    "jam": "",
+                    "ruangan": "",
+                },
+            ],
+        )
+        storage.simpan(
+            "krs.json",
+            [
+                {"nim": "2501001", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"},
+            ],
+        )
+
+        output = self._jalankan_skenario(
+            [
+                "1",          # Login
+                "mhs1",
+                "123",
+                "1",          # Profil Mahasiswa
+                "2",          # Lihat Mata Kuliah
+                "8",          # Logout
+                "2",          # Keluar
+            ]
+        )
+        self.assertIn("MENU MAHASISWA", output)
+        self.assertNotIn("Kelola Data Mahasiswa", output)
+        self.assertNotIn("Input Nilai Mahasiswa", output)
+        self.assertIn("PROFIL MAHASISWA", output)
+        self.assertIn("2501001", output)
+        self.assertIn("Budi Santoso", output)
+        self.assertIn("Teknik Informatika", output)
+        self.assertIn("2025", output)
+        self.assertIn("Jumlah Kelas Diambil: 1", output)
+        self.assertIn("Total SKS Diambil   : 3", output)
+        self.assertIn("DAFTAR MATA KULIAH & KELAS TERSEDIA", output)
+        self.assertIn("PBO101-A", output)
+        self.assertIn("Object Oriented Programming 1", output)
+        self.assertIn("Pak Erryck", output)
+        self.assertIn("Senin, 08:00-10:30 (R.302)", output)
+        self.assertIn("Sudah Diambil", output)
+        self.assertIn("IF202-A", output)
+        self.assertIn("Tersedia", output)
+        self.assertIn("1 mata kuliah yang belum memiliki kelas perkuliahan", output)
+        self.assertIn("1 kelas yang jadwalnya belum diatur", output)
+        self.assertIn("Logout berhasil", output)
+
+    def test_mahasiswa_lihat_mata_kuliah_aman_saat_kosong(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan("mata_kuliah.json", [])
+        storage.simpan("kelas_kuliah.json", [])
+
+        output = self._jalankan_skenario(
+            [
+                "1",          # Login
+                "mhs1",
+                "123",
+                "1",          # Profil Mahasiswa
+                "2",          # Lihat Mata Kuliah
+                "8",          # Logout
+                "2",          # Keluar
+            ]
+        )
+        self.assertIn("Jumlah Kelas Diambil: 0", output)
+        self.assertIn("Total SKS Diambil   : 0", output)
+        self.assertIn("Belum ada data mata kuliah yang tersedia", output)
+        self.assertIn("Belum ada kelas perkuliahan yang dibuka oleh Admin", output)
+
 
 if __name__ == "__main__":
     unittest.main()

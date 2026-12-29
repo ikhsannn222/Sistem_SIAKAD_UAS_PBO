@@ -1,37 +1,86 @@
 [
   {
     "username": "admin1",
-    "password": "123",
+    "password": "admin123",
     "nama": "Admin Akademik",
     "role": "admin",
     "ref_id": null
   },
   {
-    "username": "dosen1",
-    "password": "123",
-    "nama": "e",
+    "username": "admin2",
+    "password": "admin456",
+    "nama": "Staf BAAK Akademik",
+    "role": "admin",
+    "ref_id": null
+  },
+  {
+    "username": "dosen_erryck",
+    "password": "erryck123",
+    "nama": "Erryck Norrys, S.Kom.",
     "role": "dosen",
     "ref_id": "0412018801"
   },
   {
-    "username": "dosen2",
-    "password": "123",
+    "username": "dosen_sari",
+    "password": "sari123",
     "nama": "Dr. Sari Wulandari, M.Kom.",
     "role": "dosen",
     "ref_id": "0412018802"
   },
   {
-    "username": "mhs1",
-    "password": "123",
+    "username": "dosen_hendra",
+    "password": "hendra123",
+    "nama": "Hendra Wijaya, M.T.",
+    "role": "dosen",
+    "ref_id": "0415038903"
+  },
+  {
+    "username": "dosen_ratna",
+    "password": "ratna123",
+    "nama": "Ratna Dewi, M.Kom.",
+    "role": "dosen",
+    "ref_id": "0421079004"
+  },
+  {
+    "username": "mhs_budi",
+    "password": "budi2025",
     "nama": "Budi Santoso",
     "role": "mahasiswa",
     "ref_id": "2501001"
   },
   {
-    "username": "mim",
-    "password": "123",
+    "username": "mhs_ikhsan",
+    "password": "ikhsan2025",
     "nama": "Muhamad Ikhsan Maulana",
     "role": "mahasiswa",
     "ref_id": "255520113"
+  },
+  {
+    "username": "mhs_citra",
+    "password": "citra2025",
+    "nama": "Citra Lestari",
+    "role": "mahasiswa",
+    "ref_id": "2501002"
+  },
+  {
+    "username": "mhs_deni",
+    "password": "deni2025",
+    "nama": "Deni Pratama",
+    "role": "mahasiswa",
+    "ref_id": "2501003"
+  },
+  {
+    "username": "mhs_nadia",
+    "password": "nadia2024",
+    "nama": "Nadia Putri Rahmawati",
+    "role": "mahasiswa",
+    "ref_id": "2401004"
+  },
+  {
+    "username": "mhs_rizky",
+    "password": "rizky2026",
+    "nama": "Rizky Fauzan",
+    "role": "mahasiswa",
+    "ref_id": "2601005"
   }
 ]

@@ -1,12 +1,13 @@
 from services.auth_service import login
 
 kasus_uji = [
-    ("admin1", "123"),
-    ("dosen1", "123"),
-    ("mhs1", "123"),
-    ("mhs1", "salah"),
-    ("tidak_ada", "123"),
-    ("", "123"),
+    ("admin1", "admin123"),
+    ("admin2", "admin456"),
+    ("dosen_erryck", "erryck123"),
+    ("mhs_ikhsan", "ikhsan2025"),
+    ("mhs_budi", "salah"),
+    ("tidak_ada", "admin123"),
+    ("", "admin123"),
 ]
 
 for user, pw in kasus_uji:

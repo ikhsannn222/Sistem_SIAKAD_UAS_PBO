@@ -4,6 +4,7 @@ from services.dosen_portal_service import DosenPortalService
 from services.dosen_service import DosenService
 from services.kelas_kuliah_service import KelasKuliahService
 from services.laporan_service import LaporanService
+from services.mahasiswa_portal_service import MahasiswaPortalService
 from services.mahasiswa_service import MahasiswaService
 from services.mata_kuliah_service import MataKuliahService
 from services.nilai_service import NilaiService
@@ -58,6 +59,14 @@ class SIAKAD:
         )
         self.nilai_service = NilaiService(
             self.storage,
+            kelas_kuliah_service=self.kelas_kuliah_service,
+            laporan_service=self.laporan_service,
+        )
+        self.mahasiswa_portal_service = MahasiswaPortalService(
+            self.storage,
+            mahasiswa_service=self.mahasiswa_service,
+            dosen_service=self.dosen_service,
+            mata_kuliah_service=self.mata_kuliah_service,
             kelas_kuliah_service=self.kelas_kuliah_service,
             laporan_service=self.laporan_service,
         )
@@ -1567,9 +1576,108 @@ class SIAKAD:
     # ------------------------------------------------------------------
     def _tangani_menu_mahasiswa(self, pilihan):
         if pilihan == 1:
-            print()
-            self.pengguna_aktif.tampilkan_profil()
-        elif pilihan in (2, 3, 4, 5, 6, 7):
+            self._tampilkan_profil_mahasiswa()
+        elif pilihan == 2:
+            self._tampilkan_mata_kuliah_mahasiswa()
+        elif pilihan in (3, 4, 5, 6, 7):
             print("\n[i] Fitur ini akan dikerjakan pada Tahap 4 (Role Mahasiswa).")
         elif pilihan == 8:
             self._logout_pengguna()
+
+    def _tampilkan_profil_mahasiswa(self):
+        tampilkan_header("PROFIL MAHASISWA")
+        profil = self.mahasiswa_portal_service.profil_mahasiswa(
+            self.pengguna_aktif.nim,
+            mahasiswa_aktif=self.pengguna_aktif,
+        )
+        if profil is None:
+            print("[!] Data profil mahasiswa tidak ditemukan.")
+            return
+
+        self.pengguna_aktif.nama = profil["nama"]
+        self.pengguna_aktif.prodi = "" if profil["prodi"] == "-" else profil["prodi"]
+        self.pengguna_aktif.angkatan = (
+            None if profil["angkatan"] == "-" else profil["angkatan"]
+        )
+
+        print(f"NIM                 : {profil['nim']}")
+        print(f"Nama                : {profil['nama']}")
+        print(f"Program Studi       : {profil['prodi']}")
+        print(f"Angkatan            : {profil['angkatan']}")
+        print(f"Username            : {profil['username']}")
+        print(f"Jumlah Kelas Diambil: {profil['jumlah_kelas_diambil']}")
+        print(f"Total SKS Diambil   : {profil['total_sks']}")
+
+    def _tampilkan_mata_kuliah_mahasiswa(self):
+        tampilkan_header("DAFTAR MATA KULIAH & KELAS TERSEDIA")
+        daftar_mk = self.mahasiswa_portal_service.daftar_mata_kuliah()
+        daftar_kelas = self.mahasiswa_portal_service.daftar_kelas_tersedia(
+            nim=self.pengguna_aktif.nim
+        )
+
+        print("1. Daftar Mata Kuliah:")
+        if not daftar_mk:
+            print("[i] Belum ada data mata kuliah yang tersedia.")
+        baris_mk = [
+            [idx, item["kode"], item["nama"], item["sks"], item["jumlah_kelas"]]
+            for idx, item in enumerate(daftar_mk, start=1)
+        ]
+        tampilkan_tabel(
+            ["No", "Kode MK", "Nama Mata Kuliah", "SKS", "Jumlah Kelas"],
+            baris_mk,
+        )
+
+        print("\n2. Daftar Kelas Perkuliahan Tersedia:")
+        if not daftar_kelas:
+            print("[i] Belum ada kelas perkuliahan yang dibuka oleh Admin.")
+        baris_kelas = [
+            [
+                idx,
+                item["kode_kelas"],
+                f"{item['kode_mk']} - {item['nama_mk']}"
+                if item["nama_mk"] != "-"
+                else item["kode_mk"],
+                item["sks"],
+                item["nama_dosen"],
+                item["jadwal"],
+                f"{item['jumlah_peserta']}/{item['kapasitas']}",
+                item["sisa_kuota"],
+                item["status"],
+            ]
+            for idx, item in enumerate(daftar_kelas, start=1)
+        ]
+        tampilkan_tabel(
+            [
+                "No",
+                "Kode Kelas",
+                "Mata Kuliah",
+                "SKS",
+                "Dosen Pengampu",
+                "Jadwal",
+                "Terisi",
+                "Sisa",
+                "Status",
+            ],
+            baris_kelas,
+        )
+
+        if daftar_mk or daftar_kelas:
+            kelas_bisa_diambil = sum(
+                1 for item in daftar_kelas if item["status"] == "Tersedia"
+            )
+            print(
+                f"Ringkasan: {len(daftar_mk)} mata kuliah | "
+                f"{len(daftar_kelas)} kelas dibuka ({kelas_bisa_diambil} kelas tersedia untuk diambil)"
+            )
+            mk_tanpa_kelas = sum(1 for item in daftar_mk if item["jumlah_kelas"] == 0)
+            if mk_tanpa_kelas > 0:
+                print(
+                    f"[i] Terdapat {mk_tanpa_kelas} mata kuliah yang belum memiliki kelas perkuliahan."
+                )
+            belum_terjadwal = sum(
+                1 for item in daftar_kelas if not item["sudah_dijadwalkan"]
+            )
+            if belum_terjadwal > 0:
+                print(
+                    f"[i] Terdapat {belum_terjadwal} kelas yang jadwalnya belum diatur oleh Admin."
+                )

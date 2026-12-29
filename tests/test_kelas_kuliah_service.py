@@ -167,6 +167,27 @@ class TestKelasKuliahService(unittest.TestCase):
         hasil = self.service.cari_by_dosen("0412018801")
         self.assertEqual([k.kode_kelas for k in hasil], ["PBO101-A", "PBO101-B"])
 
+    def test_hapus_kelas_ditolak_jika_masih_ada_krs_atau_nilai(self):
+        self.service.tambah("PBO101-A", "PBO101", "0412018801", 30)
+        self.storage.simpan(
+            "krs.json",
+            [{"nim": "2501001", "kode_kelas": "PBO101-A", "semester": "2026/2027 Ganjil"}],
+        )
+        ok_krs, pesan_krs = self.service.hapus("PBO101-A")
+        self.assertFalse(ok_krs)
+        self.assertIn("krs", pesan_krs.lower())
+        self.assertIsNotNone(self.service.cari_by_kode("PBO101-A"))
+
+        self.storage.simpan("krs.json", [])
+        self.storage.simpan(
+            "nilai.json",
+            [{"nim": "2501001", "kode_kelas": "PBO101-A", "kehadiran": 90, "tugas": 85, "uts": 80, "uas": 85}],
+        )
+        ok_nilai, pesan_nilai = self.service.hapus("PBO101-A")
+        self.assertFalse(ok_nilai)
+        self.assertIn("nilai", pesan_nilai.lower())
+        self.assertIsNotNone(self.service.cari_by_kode("PBO101-A"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -17,11 +17,15 @@ class KelasKuliahService:
         mata_kuliah_service=None,
         dosen_service=None,
         file_kelas="kelas_kuliah.json",
+        file_krs="krs.json",
+        file_nilai="nilai.json",
     ):
         self.storage = storage
         self.mata_kuliah_service = mata_kuliah_service
         self.dosen_service = dosen_service
         self.file_kelas = file_kelas
+        self.file_krs = file_krs
+        self.file_nilai = file_nilai
 
     def _muat_mentah(self):
         data = self.storage.baca(self.file_kelas, default=[])
@@ -258,6 +262,36 @@ class KelasKuliahService:
 
         if kelas_terhapus is None:
             return False, f"Kelas dengan kode '{kode_kelas}' tidak ditemukan."
+
+        daftar_krs = self.storage.baca(self.file_krs, default=[])
+        if isinstance(daftar_krs, list):
+            peserta_terkait = [
+                item
+                for item in daftar_krs
+                if isinstance(item, dict)
+                and str(item.get("kode_kelas", "")).strip().lower() == target
+            ]
+            if peserta_terkait:
+                return (
+                    False,
+                    f"Kelas '{kelas_terhapus['kode_kelas']}' tidak dapat dihapus karena masih "
+                    f"memiliki {len(peserta_terkait)} data pengambilan KRS.",
+                )
+
+        daftar_nilai = self.storage.baca(self.file_nilai, default=[])
+        if isinstance(daftar_nilai, list):
+            nilai_terkait = [
+                item
+                for item in daftar_nilai
+                if isinstance(item, dict)
+                and str(item.get("kode_kelas", "")).strip().lower() == target
+            ]
+            if nilai_terkait:
+                return (
+                    False,
+                    f"Kelas '{kelas_terhapus['kode_kelas']}' tidak dapat dihapus karena masih "
+                    f"memiliki {len(nilai_terkait)} data nilai mahasiswa.",
+                )
 
         self.storage.simpan(self.file_kelas, daftar_baru)
         return True, f"Kelas '{kelas_terhapus['kode_kelas']}' berhasil dihapus."

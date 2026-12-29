@@ -1,13 +1,10 @@
+from models.nilai import Nilai
+
+
 class LaporanService:
     """Menyediakan pembacaan data KRS dan penyusunan laporan akademik (read-only) untuk Admin."""
 
-    BATAS_NILAI_HURUF = (
-        (85, "A"),
-        (70, "B"),
-        (55, "C"),
-        (40, "D"),
-        (0, "E"),
-    )
+    BATAS_NILAI_HURUF = Nilai.BATAS_NILAI_HURUF
 
     def __init__(
         self,

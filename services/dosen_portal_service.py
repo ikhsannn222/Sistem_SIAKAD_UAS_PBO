@@ -33,7 +33,13 @@ class DosenPortalService:
     def _jumlah_peserta_kelas(self, kode_kelas):
         if self.laporan_service is None:
             return 0
-        return len(self.laporan_service.mahasiswa_pengambil_kelas(kode_kelas))
+        peserta = self.laporan_service.mahasiswa_pengambil_kelas(kode_kelas)
+        nim_unik = {
+            str(item.get("nim", "")).strip().lower()
+            for item in peserta
+            if str(item.get("nim", "")).strip() and str(item.get("nim", "")).strip() != "-"
+        }
+        return len(nim_unik)
 
     @classmethod
     def _kunci_urut_jadwal(cls, item):

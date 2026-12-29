@@ -8,10 +8,19 @@ class MahasiswaService:
     TAHUN_MAX = 2100
     PASSWORD_DEFAULT = "123"
 
-    def __init__(self, storage, file_mahasiswa="mahasiswa.json", file_users="users.json"):
+    def __init__(
+        self,
+        storage,
+        file_mahasiswa="mahasiswa.json",
+        file_users="users.json",
+        file_krs="krs.json",
+        file_nilai="nilai.json",
+    ):
         self.storage = storage
         self.file_mahasiswa = file_mahasiswa
         self.file_users = file_users
+        self.file_krs = file_krs
+        self.file_nilai = file_nilai
 
     def _muat_mentah_mahasiswa(self):
         data = self.storage.baca(self.file_mahasiswa, default=[])
@@ -154,6 +163,36 @@ class MahasiswaService:
 
         if mhs_terhapus is None:
             return False, f"Mahasiswa dengan NIM '{nim}' tidak ditemukan."
+
+        daftar_krs = self.storage.baca(self.file_krs, default=[])
+        if isinstance(daftar_krs, list):
+            krs_terkait = [
+                item
+                for item in daftar_krs
+                if isinstance(item, dict)
+                and str(item.get("nim", "")).strip().lower() == target
+            ]
+            if krs_terkait:
+                return (
+                    False,
+                    f"Mahasiswa '{mhs_terhapus['nama']}' (NIM {mhs_terhapus['nim']}) "
+                    f"tidak dapat dihapus karena masih memiliki {len(krs_terkait)} data KRS.",
+                )
+
+        daftar_nilai = self.storage.baca(self.file_nilai, default=[])
+        if isinstance(daftar_nilai, list):
+            nilai_terkait = [
+                item
+                for item in daftar_nilai
+                if isinstance(item, dict)
+                and str(item.get("nim", "")).strip().lower() == target
+            ]
+            if nilai_terkait:
+                return (
+                    False,
+                    f"Mahasiswa '{mhs_terhapus['nama']}' (NIM {mhs_terhapus['nim']}) "
+                    f"tidak dapat dihapus karena masih memiliki {len(nilai_terkait)} data nilai.",
+                )
 
         self.storage.simpan(self.file_mahasiswa, daftar_mhs_baru)
 
