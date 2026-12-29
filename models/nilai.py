@@ -9,6 +9,14 @@ class Nilai:
         (0, "E"),
     )
 
+    BOBOT_NILAI_HURUF = {
+        "A": 4.0,
+        "B": 3.0,
+        "C": 2.0,
+        "D": 1.0,
+        "E": 0.0,
+    }
+
     def __init__(
         self,
         nim,
@@ -53,6 +61,11 @@ class Nilai:
             if nilai_akhir >= batas:
                 return huruf
         return "E"
+
+    @classmethod
+    def bobot_huruf(cls, nilai_huruf):
+        huruf = str(nilai_huruf).strip().upper()
+        return cls.BOBOT_NILAI_HURUF.get(huruf)
 
     def perbarui_komponen(self, kehadiran=None, tugas=None, uts=None, uas=None):
         if kehadiran is not None:

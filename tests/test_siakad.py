@@ -1109,6 +1109,360 @@ class TestSIAKAD(unittest.TestCase):
         self.assertIn("Belum ada data mata kuliah yang tersedia", output)
         self.assertIn("Belum ada kelas perkuliahan yang dibuka oleh Admin", output)
 
+    def test_mahasiswa_pengisian_krs_terhubung_dengan_admin_dan_dosen(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan(
+            "mata_kuliah.json",
+            [
+                {"kode": "PBO101", "nama": "Object Oriented Programming 1", "sks": 3},
+                {"kode": "IF202", "nama": "Basis Data", "sks": 3},
+            ],
+        )
+        storage.simpan(
+            "kelas_kuliah.json",
+            [
+                {
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 30,
+                    "hari": "Senin",
+                    "jam": "08:00-10:30",
+                    "ruangan": "R.302",
+                },
+                {
+                    "kode_kelas": "IF202-A",
+                    "kode_mk": "IF202",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 25,
+                    "hari": "Senin",
+                    "jam": "09:00-11:30",
+                    "ruangan": "Lab.01",
+                },
+            ],
+        )
+
+        output = self._jalankan_skenario(
+            [
+                # Mahasiswa login dan mengisi KRS
+                "1",          # Login
+                "mhs1",
+                "123",
+                "3",          # Pengisian KRS
+                "1",          # Ambil Mata Kuliah / Kelas
+                "PBO101-A",
+                "",           # Semester default
+                "y",          # Konfirmasi ambil
+                # Coba ambil kelas duplikat
+                "1",
+                "PBO101-A",
+                # Coba ambil kelas yang jadwalnya bentrok
+                "1",
+                "IF202-A",
+                # Lihat KRS sementara
+                "3",
+                "4",          # Kembali ke Menu Mahasiswa
+                "8",          # Logout
+                # Dosen login dan cek daftar mahasiswa pada PBO101-A
+                "1",          # Login
+                "dosen1",
+                "123",
+                "3",          # Lihat Daftar Mahasiswa
+                "PBO101-A",
+                "7",          # Logout
+                # Admin login dan cek KRS mahasiswa
+                "1",          # Login
+                "admin1",
+                "123",
+                "6",          # Lihat Data KRS Mahasiswa
+                "4",          # Detail KRS per NIM
+                "2501001",
+                "5",          # Kembali
+                "8",          # Logout
+                "2",          # Keluar
+            ]
+        )
+
+        self.assertIn("PENGISIAN KRS", output)
+        self.assertIn("berhasil diambil", output)
+        self.assertIn("sudah Anda ambil sebelumnya", output)
+        self.assertIn("Jadwal bentrok dengan kelas 'PBO101-A'", output)
+        self.assertIn("KRS SEMENTARA SAYA", output)
+        self.assertIn("Total kelas : 1 | Total SKS : 3/24", output)
+        self.assertIn("Total mahasiswa : 1", output)
+        self.assertIn("Budi Santoso", output)
+        self.assertIn("Total SKS : 3", output)
+
+        krs_data = storage.baca("krs.json", default=[])
+        self.assertEqual(len(krs_data), 1)
+        self.assertEqual(krs_data[0]["kode_kelas"], "PBO101-A")
+
+    def test_mahasiswa_batalkan_kelas_krs_dan_aman_saat_kelas_kosong(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan("mata_kuliah.json", [])
+        storage.simpan("kelas_kuliah.json", [])
+
+        output_kosong = self._jalankan_skenario(
+            [
+                "1",
+                "mhs1",
+                "123",
+                "3",          # Pengisian KRS
+                "1",          # Ambil saat kelas kosong
+                "2",          # Batalkan saat KRS kosong
+                "4",          # Kembali
+                "8",          # Logout
+                "2",          # Keluar
+            ]
+        )
+        self.assertIn("Belum ada kelas perkuliahan yang dibuka oleh Admin", output_kosong)
+        self.assertIn("Belum ada kelas yang diambil pada KRS", output_kosong)
+
+        storage.simpan(
+            "mata_kuliah.json",
+            [{"kode": "PBO101", "nama": "Object Oriented Programming 1", "sks": 3}],
+        )
+        storage.simpan(
+            "kelas_kuliah.json",
+            [
+                {
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 30,
+                    "hari": "Senin",
+                    "jam": "08:00-10:30",
+                    "ruangan": "R.302",
+                }
+            ],
+        )
+        storage.simpan(
+            "krs.json",
+            [{"nim": "2501001", "kode_kelas": "PBO101-A", "kode_mk": "PBO101"}],
+        )
+
+        output_batal = self._jalankan_skenario(
+            [
+                "1",
+                "mhs1",
+                "123",
+                "3",          # Pengisian KRS
+                "2",          # Batalkan kelas
+                "PBO101-A",
+                "y",
+                "4",
+                "8",
+                "2",
+            ]
+        )
+        self.assertIn("berhasil dibatalkan dari KRS", output_batal)
+        self.assertEqual(storage.baca("krs.json", default=[]), [])
+
+    def test_mahasiswa_lihat_krs_jadwal_dan_nilai_dengan_data_terisi(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan(
+            "mata_kuliah.json",
+            [
+                {"kode": "PBO101", "nama": "Object Oriented Programming 1", "sks": 3},
+                {"kode": "IF202", "nama": "Basis Data", "sks": 3},
+            ],
+        )
+        storage.simpan(
+            "kelas_kuliah.json",
+            [
+                {
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 30,
+                    "hari": "Rabu",
+                    "jam": "10:30-13:00",
+                    "ruangan": "R.302",
+                },
+                {
+                    "kode_kelas": "IF202-A",
+                    "kode_mk": "IF202",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 25,
+                    "hari": "",
+                    "jam": "",
+                    "ruangan": "",
+                },
+            ],
+        )
+        storage.simpan(
+            "krs.json",
+            [
+                {"nim": "2501001", "kode_kelas": "PBO101-A", "kode_mk": "PBO101", "semester": "2026/2027 Ganjil"},
+                {"nim": "2501001", "kode_kelas": "IF202-A", "kode_mk": "IF202", "semester": "2026/2027 Ganjil"},
+            ],
+        )
+        storage.simpan(
+            "nilai.json",
+            [
+                {
+                    "nim": "2501001",
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "kehadiran": 100,
+                    "tugas": 90,
+                    "uts": 80,
+                    "uas": 90,
+                }
+            ],
+        )
+
+        output = self._jalankan_skenario(
+            [
+                "1",
+                "mhs1",
+                "123",
+                "4",          # Lihat KRS Saya
+                "5",          # Jadwal Perkuliahan
+                "6",          # Lihat Nilai
+                "8",          # Logout
+                "2",          # Keluar
+            ]
+        )
+        # Menu 4: Lihat KRS Saya
+        self.assertIn("KRS SAYA", output)
+        self.assertIn("Total kelas : 2 | Total SKS : 6/24", output)
+        # Menu 5: Jadwal Perkuliahan
+        self.assertIn("JADWAL PERKULIAHAN SAYA", output)
+        self.assertIn("Rabu", output)
+        self.assertIn("10:30-13:00", output)
+        self.assertIn("Total kelas : 2 (1 terjadwal) | Total SKS : 6", output)
+        self.assertIn("1 kelas pada KRS yang jadwalnya belum diatur", output)
+        # Menu 6: Lihat Nilai
+        self.assertIn("NILAI MATA KULIAH SAYA", output)
+        self.assertIn("88.00", output)
+        self.assertIn("Sudah Dinilai", output)
+        self.assertIn("Belum Dinilai", output)
+        self.assertIn("Total mata kuliah : 2 | Sudah dinilai : 1 | Belum dinilai : 1", output)
+        self.assertIn("Rata-rata Nilai Akhir : 88.00", output)
+
+    def test_mahasiswa_lihat_krs_jadwal_nilai_aman_saat_kosong(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan("mata_kuliah.json", [])
+        storage.simpan("kelas_kuliah.json", [])
+
+        output = self._jalankan_skenario(
+            [
+                "1",
+                "mhs1",
+                "123",
+                "4",
+                "5",
+                "6",
+                "8",
+                "2",
+            ]
+        )
+        self.assertIn("data/krs.json belum tersedia", output)
+        self.assertIn("Total kelas : 0 | Total SKS : 0/24", output)
+        self.assertIn("Total kelas : 0 (0 terjadwal) | Total SKS : 0", output)
+        self.assertIn("Belum ada data KRS maupun nilai", output)
+
+    def test_mahasiswa_transkrip_nilai_dan_ipk(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan(
+            "mata_kuliah.json",
+            [
+                {"kode": "PBO101", "nama": "Object Oriented Programming 1", "sks": 3},
+                {"kode": "IF202", "nama": "Basis Data", "sks": 3},
+            ],
+        )
+        storage.simpan(
+            "kelas_kuliah.json",
+            [
+                {
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 30,
+                    "hari": "Senin",
+                    "jam": "08:00-10:30",
+                    "ruangan": "R.302",
+                },
+                {
+                    "kode_kelas": "IF202-A",
+                    "kode_mk": "IF202",
+                    "nidn_dosen": "0412018801",
+                    "kapasitas": 25,
+                    "hari": "Selasa",
+                    "jam": "08:00-10:30",
+                    "ruangan": "Lab.01",
+                },
+            ],
+        )
+        storage.simpan(
+            "krs.json",
+            [
+                {"nim": "2501001", "kode_kelas": "PBO101-A", "kode_mk": "PBO101"},
+                {"nim": "2501001", "kode_kelas": "IF202-A", "kode_mk": "IF202"},
+            ],
+        )
+        storage.simpan(
+            "nilai.json",
+            [
+                {
+                    "nim": "2501001",
+                    "kode_kelas": "PBO101-A",
+                    "kode_mk": "PBO101",
+                    "kehadiran": 100,
+                    "tugas": 90,
+                    "uts": 80,
+                    "uas": 90,  # A (4.0) * 3 = 12.00
+                },
+                {
+                    "nim": "2501001",
+                    "kode_kelas": "IF202-A",
+                    "kode_mk": "IF202",
+                    "kehadiran": 80,
+                    "tugas": 80,
+                    "uts": 70,
+                    "uas": 70,  # B (3.0) * 3 = 9.00
+                },
+            ],
+        )
+
+        output = self._jalankan_skenario(
+            [
+                "1",
+                "mhs1",
+                "123",
+                "7",          # Transkrip Nilai
+                "8",          # Logout
+                "2",          # Keluar
+            ]
+        )
+        self.assertIn("TRANSKRIP NILAI & IPK", output)
+        self.assertIn("Budi Santoso", output)
+        self.assertIn("Total SKS Diambil : 6 | Total SKS Dinilai : 6", output)
+        self.assertIn("Total Mutu (SKS x Bobot) : 21.00", output)
+        self.assertIn("IPK               : 3.50 / 4.00", output)
+        self.assertIn("A=1, B=1, C=0, D=0, E=0", output)
+        self.assertIn("Keterangan Bobot  : A=4.0, B=3.0, C=2.0, D=1.0, E=0.0", output)
+
+    def test_mahasiswa_transkrip_aman_saat_kosong(self):
+        storage = PenyimpananJSON(self.temp_dir.name)
+        storage.simpan("mata_kuliah.json", [])
+        storage.simpan("kelas_kuliah.json", [])
+
+        output = self._jalankan_skenario(
+            [
+                "1",
+                "mhs1",
+                "123",
+                "7",
+                "8",
+                "2",
+            ]
+        )
+        self.assertIn("TRANSKRIP NILAI & IPK", output)
+        self.assertIn("Belum ada data KRS maupun nilai", output)
+        self.assertIn("IPK               : - (belum ada mata kuliah yang dinilai)", output)
+
 
 if __name__ == "__main__":
     unittest.main()

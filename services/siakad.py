@@ -3,6 +3,7 @@ from services.auth_service import login
 from services.dosen_portal_service import DosenPortalService
 from services.dosen_service import DosenService
 from services.kelas_kuliah_service import KelasKuliahService
+from services.krs_service import KRSService
 from services.laporan_service import LaporanService
 from services.mahasiswa_portal_service import MahasiswaPortalService
 from services.mahasiswa_service import MahasiswaService
@@ -69,6 +70,12 @@ class SIAKAD:
             mata_kuliah_service=self.mata_kuliah_service,
             kelas_kuliah_service=self.kelas_kuliah_service,
             laporan_service=self.laporan_service,
+        )
+        self.krs_service = KRSService(
+            self.storage,
+            mahasiswa_service=self.mahasiswa_service,
+            mata_kuliah_service=self.mata_kuliah_service,
+            kelas_kuliah_service=self.kelas_kuliah_service,
         )
         self.input_fn = input_fn
 
@@ -1579,8 +1586,16 @@ class SIAKAD:
             self._tampilkan_profil_mahasiswa()
         elif pilihan == 2:
             self._tampilkan_mata_kuliah_mahasiswa()
-        elif pilihan in (3, 4, 5, 6, 7):
-            print("\n[i] Fitur ini akan dikerjakan pada Tahap 4 (Role Mahasiswa).")
+        elif pilihan == 3:
+            self._menu_pengisian_krs()
+        elif pilihan == 4:
+            self._tampilkan_krs_saya()
+        elif pilihan == 5:
+            self._tampilkan_jadwal_mahasiswa()
+        elif pilihan == 6:
+            self._tampilkan_nilai_mahasiswa()
+        elif pilihan == 7:
+            self._tampilkan_transkrip_mahasiswa()
         elif pilihan == 8:
             self._logout_pengguna()
 
@@ -1681,3 +1696,446 @@ class SIAKAD:
                 print(
                     f"[i] Terdapat {belum_terjadwal} kelas yang jadwalnya belum diatur oleh Admin."
                 )
+
+    def _cetak_ringkasan_krs_mahasiswa(self, nim):
+        detail = self.laporan_service.detail_krs_mahasiswa(nim)
+        items = detail["items"]
+        total_sks = detail["total_sks"]
+
+        baris = [
+            [
+                idx,
+                item["kode_kelas"],
+                f"{item['kode_mk']} - {item['nama_mk']}"
+                if item["nama_mk"] != "-"
+                else item["kode_mk"],
+                item["sks"],
+                item["semester"],
+                item["status"],
+            ]
+            for idx, item in enumerate(items, start=1)
+        ]
+        tampilkan_tabel(
+            ["No", "Kode Kelas", "Mata Kuliah", "SKS", "Semester", "Status"],
+            baris,
+        )
+        print(f"Total kelas : {len(items)} | Total SKS : {total_sks}/{self.krs_service.maks_sks}")
+        return detail
+
+    def _menu_pengisian_krs(self):
+        while True:
+            total_sks = self.krs_service.total_sks_mahasiswa(self.pengguna_aktif.nim)
+            jumlah_kelas = len(self.krs_service.ambil_by_nim(self.pengguna_aktif.nim))
+            tampilkan_menu(
+                "PENGISIAN KRS",
+                [
+                    "Ambil Mata Kuliah / Kelas",
+                    "Batalkan Kelas dari KRS",
+                    "Lihat KRS Sementara",
+                    "Kembali ke Menu Mahasiswa",
+                ],
+            )
+            print(
+                f"Mahasiswa : {self.pengguna_aktif.nama} (NIM {self.pengguna_aktif.nim})"
+            )
+            print(
+                f"KRS Saat Ini : {jumlah_kelas} kelas | Total SKS: {total_sks}/{self.krs_service.maks_sks}"
+            )
+            pilihan = input_pilihan_menu(4, input_fn=self.input_fn)
+            if pilihan == 1:
+                self._ambil_kelas_krs()
+            elif pilihan == 2:
+                self._batalkan_kelas_krs()
+            elif pilihan == 3:
+                tampilkan_header("KRS SEMENTARA SAYA")
+                self._cetak_ringkasan_krs_mahasiswa(self.pengguna_aktif.nim)
+            elif pilihan == 4:
+                break
+
+    def _ambil_kelas_krs(self):
+        tampilkan_header("AMBIL MATA KULIAH / KELAS (KRS)")
+        daftar_kelas = self.mahasiswa_portal_service.daftar_kelas_tersedia(
+            nim=self.pengguna_aktif.nim
+        )
+        if not daftar_kelas:
+            print("[i] Belum ada kelas perkuliahan yang dibuka oleh Admin.")
+            return
+
+        baris_kelas = [
+            [
+                idx,
+                item["kode_kelas"],
+                f"{item['kode_mk']} - {item['nama_mk']}"
+                if item["nama_mk"] != "-"
+                else item["kode_mk"],
+                item["sks"],
+                item["nama_dosen"],
+                item["jadwal"],
+                f"{item['jumlah_peserta']}/{item['kapasitas']}",
+                item["sisa_kuota"],
+                item["status"],
+            ]
+            for idx, item in enumerate(daftar_kelas, start=1)
+        ]
+        tampilkan_tabel(
+            [
+                "No",
+                "Kode Kelas",
+                "Mata Kuliah",
+                "SKS",
+                "Dosen Pengampu",
+                "Jadwal",
+                "Terisi",
+                "Sisa",
+                "Status",
+            ],
+            baris_kelas,
+        )
+
+        total_sks = self.krs_service.total_sks_mahasiswa(self.pengguna_aktif.nim)
+        print(f"Total SKS saat ini: {total_sks}/{self.krs_service.maks_sks}\n")
+
+        kode_kelas = input_teks_opsional(
+            "Masukkan kode kelas yang ingin diambil (kosongkan untuk kembali): ",
+            default="",
+            input_fn=self.input_fn,
+        )
+        if not kode_kelas:
+            return
+
+        info, pesan = self.krs_service.cek_kelayakan_ambil(
+            self.pengguna_aktif.nim,
+            kode_kelas,
+        )
+        if info is None:
+            print(f"\n[!] {pesan}")
+            return
+
+        kelas = info["kelas"]
+        label_mk = (
+            f"{kelas.kode_mk} - {info['nama_mk']}"
+            if info["nama_mk"] != "-"
+            else kelas.kode_mk
+        )
+        print("\nRingkasan Kelas yang Dipilih:")
+        print(f"  Kode Kelas    : {kelas.kode_kelas}")
+        print(f"  Mata Kuliah   : {label_mk} ({info['sks']} SKS)")
+        print(f"  Jadwal        : {kelas.format_jadwal()}")
+        print(
+            f"  SKS Setelahnya: {info['total_sks_baru']}/{self.krs_service.maks_sks}"
+        )
+
+        semester = input_teks_opsional(
+            f"Semester [{self.krs_service.semester_default}]: ",
+            default=self.krs_service.semester_default,
+            input_fn=self.input_fn,
+        )
+        if not konfirmasi(
+            f"Ambil kelas '{kelas.kode_kelas}' ({label_mk})?",
+            input_fn=self.input_fn,
+        ):
+            print("[i] Pengambilan kelas dibatalkan.")
+            return
+
+        ok, pesan_simpan = self.krs_service.ambil_kelas(
+            self.pengguna_aktif.nim,
+            kelas.kode_kelas,
+            semester=semester,
+        )
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan_simpan}")
+
+    def _batalkan_kelas_krs(self):
+        tampilkan_header("BATALKAN KELAS DARI KRS")
+        detail = self._cetak_ringkasan_krs_mahasiswa(self.pengguna_aktif.nim)
+        items = detail["items"]
+        if not items:
+            print("[i] Belum ada kelas yang diambil pada KRS.")
+            return
+
+        kode_kelas = input_teks_opsional(
+            "\nMasukkan kode kelas yang ingin dibatalkan (kosongkan untuk kembali): ",
+            default="",
+            input_fn=self.input_fn,
+        )
+        if not kode_kelas:
+            return
+
+        target_lower = kode_kelas.strip().lower()
+        item_cocok = next(
+            (
+                item
+                for item in items
+                if str(item["kode_kelas"]).strip().lower() == target_lower
+            ),
+            None,
+        )
+        if item_cocok is None:
+            print(f"\n[!] Kelas '{kode_kelas}' tidak ditemukan dalam KRS Anda.")
+            return
+
+        if not konfirmasi(
+            f"Batalkan kelas '{item_cocok['kode_kelas']}' ({item_cocok['kode_mk']}) dari KRS?",
+            input_fn=self.input_fn,
+        ):
+            print("[i] Pembatalan kelas diurungkan.")
+            return
+
+        ok, pesan = self.krs_service.batalkan_kelas(
+            self.pengguna_aktif.nim,
+            item_cocok["kode_kelas"],
+        )
+        prefix = "[+]" if ok else "[!]"
+        print(f"\n{prefix} {pesan}")
+
+    def _tampilkan_krs_saya(self):
+        tampilkan_header("KRS SAYA")
+        hasil = self.mahasiswa_portal_service.krs_mahasiswa(
+            self.pengguna_aktif.nim,
+            maks_sks=self.krs_service.maks_sks,
+        )
+        print(
+            f"Mahasiswa : {self.pengguna_aktif.nama} (NIM {self.pengguna_aktif.nim})"
+        )
+        print(
+            f"Prodi     : {self.pengguna_aktif.prodi or '-'}"
+        )
+
+        if not hasil["items"]:
+            if not hasil["file_krs_ada"]:
+                print(
+                    "[i] File data/krs.json belum tersedia "
+                    "(silakan isi KRS melalui menu Pengisian KRS)."
+                )
+            else:
+                print("[i] Belum ada mata kuliah yang diambil pada KRS Anda.")
+
+        baris = [
+            [
+                idx,
+                item["kode_kelas"],
+                f"{item['kode_mk']} - {item['nama_mk']}"
+                if item["nama_mk"] != "-"
+                else item["kode_mk"],
+                item["sks"],
+                item["nama_dosen"],
+                item["jadwal"],
+                item["semester"],
+                item["status"],
+            ]
+            for idx, item in enumerate(hasil["items"], start=1)
+        ]
+        tampilkan_tabel(
+            [
+                "No",
+                "Kode Kelas",
+                "Mata Kuliah",
+                "SKS",
+                "Dosen Pengampu",
+                "Jadwal",
+                "Semester",
+                "Status",
+            ],
+            baris,
+        )
+        print(
+            f"Total kelas : {hasil['jumlah_kelas']} | "
+            f"Total SKS : {hasil['total_sks']}/{hasil['maks_sks']}"
+        )
+
+    def _tampilkan_jadwal_mahasiswa(self):
+        tampilkan_header("JADWAL PERKULIAHAN SAYA")
+        jadwal = self.mahasiswa_portal_service.jadwal_mahasiswa(
+            self.pengguna_aktif.nim
+        )
+        print(
+            f"Mahasiswa : {self.pengguna_aktif.nama} (NIM {self.pengguna_aktif.nim})"
+        )
+
+        if not jadwal:
+            status_krs = self.laporan_service.status_data_krs()
+            if not status_krs["file_ada"]:
+                print(
+                    "[i] File data/krs.json belum tersedia "
+                    "(silakan isi KRS terlebih dahulu untuk melihat jadwal)."
+                )
+            else:
+                print(
+                    "[i] Belum ada jadwal perkuliahan karena Anda belum mengambil kelas di KRS."
+                )
+
+        baris = [
+            [
+                idx,
+                item["hari"],
+                item["jam"],
+                item["ruangan"],
+                item["kode_kelas"],
+                f"{item['kode_mk']} - {item['nama_mk']}"
+                if item["nama_mk"] != "-"
+                else item["kode_mk"],
+                item["sks"],
+                item["nama_dosen"],
+            ]
+            for idx, item in enumerate(jadwal, start=1)
+        ]
+        tampilkan_tabel(
+            [
+                "No",
+                "Hari",
+                "Jam",
+                "Ruangan",
+                "Kode Kelas",
+                "Mata Kuliah",
+                "SKS",
+                "Dosen Pengampu",
+            ],
+            baris,
+        )
+
+        total_sks = sum(item["sks"] for item in jadwal)
+        terjadwal = sum(1 for item in jadwal if item["sudah_dijadwalkan"])
+        belum_terjadwal = len(jadwal) - terjadwal
+        print(
+            f"Total kelas : {len(jadwal)} ({terjadwal} terjadwal) | Total SKS : {total_sks}"
+        )
+        if belum_terjadwal > 0:
+            print(
+                f"[i] Terdapat {belum_terjadwal} kelas pada KRS yang jadwalnya belum diatur oleh Admin."
+            )
+
+    def _tampilkan_nilai_mahasiswa(self):
+        tampilkan_header("NILAI MATA KULIAH SAYA")
+        hasil = self.mahasiswa_portal_service.nilai_mahasiswa(
+            self.pengguna_aktif.nim
+        )
+        print(
+            f"Mahasiswa : {self.pengguna_aktif.nama} (NIM {self.pengguna_aktif.nim})"
+        )
+
+        if not hasil["items"]:
+            if not hasil["file_krs_ada"] and not hasil["file_nilai_ada"]:
+                print(
+                    "[i] Belum ada data KRS maupun nilai (silakan isi KRS terlebih dahulu)."
+                )
+            else:
+                print("[i] Belum ada mata kuliah pada KRS atau data nilai.")
+
+        def _fmt_komponen(val):
+            return f"{val:g}" if val is not None else "-"
+
+        baris = [
+            [
+                idx,
+                item["kode_kelas"],
+                f"{item['kode_mk']} - {item['nama_mk']}"
+                if item["nama_mk"] != "-"
+                else item["kode_mk"],
+                item["sks"],
+                _fmt_komponen(item["kehadiran"]),
+                _fmt_komponen(item["tugas"]),
+                _fmt_komponen(item["uts"]),
+                _fmt_komponen(item["uas"]),
+                f"{item['nilai_akhir']:.2f}" if item["nilai_akhir"] is not None else "-",
+                item["nilai_huruf"],
+                item["status"],
+            ]
+            for idx, item in enumerate(hasil["items"], start=1)
+        ]
+        tampilkan_tabel(
+            [
+                "No",
+                "Kode Kelas",
+                "Mata Kuliah",
+                "SKS",
+                "K",
+                "T",
+                "UTS",
+                "UAS",
+                "NA",
+                "Huruf",
+                "Status",
+            ],
+            baris,
+        )
+        print(
+            f"Total mata kuliah : {hasil['jumlah_mk']} | "
+            f"Sudah dinilai : {hasil['jumlah_dinilai']} | "
+            f"Belum dinilai : {hasil['jumlah_belum_dinilai']}"
+        )
+        if hasil["jumlah_dinilai"] > 0 and hasil["rata_rata"] is not None:
+            print(f"Rata-rata Nilai Akhir : {hasil['rata_rata']:.2f}")
+        elif hasil["items"] and not hasil["file_nilai_ada"]:
+            print(
+                "[i] File data/nilai.json belum tersedia "
+                "(belum ada nilai yang diinput oleh Dosen)."
+            )
+
+    def _tampilkan_transkrip_mahasiswa(self):
+        tampilkan_header("TRANSKRIP NILAI & IPK")
+        profil = self.mahasiswa_portal_service.profil_mahasiswa(
+            self.pengguna_aktif.nim,
+            mahasiswa_aktif=self.pengguna_aktif,
+        )
+        hasil = self.mahasiswa_portal_service.transkrip_mahasiswa(
+            self.pengguna_aktif.nim
+        )
+
+        if profil is not None:
+            print(f"NIM      : {profil['nim']}")
+            print(f"Nama     : {profil['nama']}")
+            print(f"Prodi    : {profil['prodi']}")
+            print(f"Angkatan : {profil['angkatan']}")
+        else:
+            print(f"NIM      : {self.pengguna_aktif.nim}")
+            print(f"Nama     : {self.pengguna_aktif.nama}")
+
+        if not hasil["items"]:
+            if not hasil["file_krs_ada"] and not hasil["file_nilai_ada"]:
+                print(
+                    "[i] Belum ada data KRS maupun nilai untuk menyusun transkrip."
+                )
+            else:
+                print("[i] Belum ada mata kuliah pada KRS atau data nilai.")
+
+        baris = [
+            [
+                idx,
+                item["kode_mk"],
+                item["nama_mk"],
+                item["sks"],
+                f"{item['nilai_akhir']:.2f}" if item["nilai_akhir"] is not None else "-",
+                item["nilai_huruf"],
+                f"{item['bobot']:.1f}" if item["bobot"] is not None else "-",
+                f"{item['mutu']:.2f}" if item["mutu"] is not None else "-",
+                item["status"],
+            ]
+            for idx, item in enumerate(hasil["items"], start=1)
+        ]
+        tampilkan_tabel(
+            ["No", "Kode MK", "Nama Mata Kuliah", "SKS", "NA", "Huruf", "Bobot", "Mutu", "Status"],
+            baris,
+        )
+
+        print(
+            f"Total SKS Diambil : {hasil['total_sks_diambil']} | "
+            f"Total SKS Dinilai : {hasil['total_sks_dinilai']}"
+        )
+        print(f"Total Mutu (SKS x Bobot) : {hasil['total_mutu']:.2f}")
+        if hasil["ipk"] is not None:
+            dist = hasil["distribusi"]
+            print(f"IPK               : {hasil['ipk']:.2f} / 4.00")
+            print(
+                "Distribusi Huruf  : "
+                f"A={dist['A']}, B={dist['B']}, C={dist['C']}, D={dist['D']}, E={dist['E']}"
+            )
+            if hasil["rata_rata_na"] is not None:
+                print(f"Rata-rata NA      : {hasil['rata_rata_na']:.2f}")
+        else:
+            print("IPK               : - (belum ada mata kuliah yang dinilai)")
+            if hasil["items"] and not hasil["file_nilai_ada"]:
+                print(
+                    "[i] File data/nilai.json belum tersedia "
+                    "(belum ada nilai yang diinput oleh Dosen)."
+                )
+        print("Keterangan Bobot  : A=4.0, B=3.0, C=2.0, D=1.0, E=0.0")
